@@ -1,7 +1,7 @@
 import './style.css';
 import { app } from './app';
 import { lang, setLang, t } from './i18n';
-import { soundBusy } from './modes';
+import { canKeep, keepSound, soundBusy } from './modes';
 import { initUi, route, toast } from './ui';
 import { h } from './util';
 
@@ -14,7 +14,7 @@ async function start() {
   await app.init();
   initUi();
   await route();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if (canKeep()) {
     // Updates: check often and switch to the new version by itself — but only at a calm moment: the app is in the
     // background or on the main screen, with no call, transfer, sound-mode transmission or half-typed text.
     const had = !!navigator.serviceWorker.controller;
@@ -30,10 +30,13 @@ async function start() {
     setInterval(apply, 5000);
     document.addEventListener('visibilitychange', apply);
     const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => null);
-    const check = () => { void reg?.update().catch(() => {}); };
-    check();
+    // Sound mode is saved too (a few seconds later, so the app itself loads first) and kept up to date.
+    const check = () => { void reg?.update().catch(() => {}); void keepSound(); };
+    void reg?.update().catch(() => {});
+    setTimeout(() => void keepSound(), 3000);
     setInterval(check, 15 * 60e3);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    addEventListener('online', () => void keepSound());
   }
 }
 function otherTab() {

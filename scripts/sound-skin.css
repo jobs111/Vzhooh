@@ -1,0 +1,30 @@
+/* Vzhooh look for sound mode — not part of Undertone. Copied into public/sound/vz.css by scripts/sound-vendor.mjs. */
+
+/* Vzhooh's name on top instead of Undertone's wordmark (the text is "Vzhooh", shown as "ВЖУХ-Х" in Russian). */
+.vzbrand { gap:9px; color:var(--text); text-decoration:none }
+.vzbrand svg { width:28px; height:28px; flex:none; display:block }
+.vzbrand span { font-weight:800; font-size:20px; line-height:1; letter-spacing:.01em; white-space:nowrap }
+
+/* Credit to Undertone's author and its MIT license: one small line at the very bottom of the Profile tab
+   (and of the music and range pages, which have no tabs). */
+.creator-footer.vzcredit { margin-top:28px; padding:8px 0 2px; border-top:0; font-size:11px; line-height:1.4; color:var(--faint); opacity:.7; text-align:center }
+.creator-footer.vzcredit a { color:inherit; text-decoration:none; font-weight:400 }
+body:has(nav [data-tab="you"]):not(:has(nav [data-tab="you"].on)) .creator-footer.vzcredit { display:none }
+
+/* Undertone's own version number (music page) is not Vzhooh's version. */
+p.version { display:none }
+
+@media (max-width:600px) {
+  .vzbrand span { font-size:19px }
+  .creator-footer.vzcredit { margin-top:20px; font-size:10.5px }
+}
+/* Phones: while the microphone is off the "Turn on" button says it all — the longer Russian status label
+   ("Микрофон выкл.") would push into the name. */
+@media (max-width:430px) {
+  body:not(.on) .connection #state { display:none }
+}
+@media (max-width:360px) {
+  .vzbrand { gap:7px }
+  .vzbrand svg { width:24px; height:24px }
+  .vzbrand span { font-size:17px }
+}

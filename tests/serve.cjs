@@ -5,7 +5,8 @@ exports.overrides = {};
 exports.serve = (dir, port) => new Promise(res => {
   const srv = http.createServer((req, rsp) => {
     let p = decodeURIComponent(req.url.split('?')[0]);
-    if (exports.overrides[p] != null) { rsp.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); rsp.end(exports.overrides[p]); return; }
+    const o = exports.overrides[p];   // a string is served as JSON; { type, body } as that type
+    if (o != null) { rsp.writeHead(200, { 'content-type': typeof o === 'string' ? 'application/json' : o.type, 'cache-control': 'no-store' }); rsp.end(typeof o === 'string' ? o : o.body); return; }
     if (p.endsWith('/')) p += 'index.html';
     const f = path.join(dir, p);
     if (!f.startsWith(dir) || !fs.existsSync(f)) { rsp.writeHead(404); rsp.end('nf'); return; }

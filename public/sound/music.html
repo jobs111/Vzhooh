@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="relay-32.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="relay.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="relay-180.png">
-<title>Music messages · Undertone</title>
+<title>Music messages · Vzhooh</title>
 <style>
   :root {
     color-scheme:light; --bg:#f6f8fc; --ink:#131e35; --dim:#52617a; --line:#dfe5ee;
@@ -133,6 +133,7 @@
   @media(max-width:355px) { .highlight { font-size:12px } .file { padding-inline:8px } }
 </style>
 <link rel="stylesheet" href="creator.css">
+<link rel="stylesheet" href="vz.css">
 </head>
 <body>
 <svg aria-hidden="true" style="display:none"><defs>
@@ -144,11 +145,7 @@
 <header>
   <div class="bar">
     <div class="creator">
-      <a class="brand" href="./" aria-label="Undertone feed"><img src="relay-wordmark.svg" width="820" height="146" alt="Undertone"></a>
-      <a class="byline" href="https://www.linkedin.com/in/sairaj-balaji-7295b2246/" target="_blank" rel="author noopener noreferrer" aria-label="Built by Sairaj Balaji · LinkedIn (opens in a new tab)">
-        <span>Built by <strong>Sairaj Balaji</strong></span>
-        <span class="linkedin" aria-hidden="true"><b>in</b><span>LinkedIn</span></span>
-      </a>
+      <a class="brand vzbrand" href="./" aria-label="Vzhooh"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#2f6bff"/><path d="M290 64 138 284h96l-26 164 166-236h-98z" fill="#fff"/></svg><span>Vzhooh</span></a>
     </div>
     <a class="back" href="./#messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Messages</a>
   </div>
@@ -261,10 +258,7 @@
     </details>
     <p class="version">Undertone v23.13</p>
   </div>
-  <footer class="creator-footer">
-    <span>Built by <strong>Sairaj Balaji</strong></span>
-    <a class="linkedin" href="https://www.linkedin.com/in/sairaj-balaji-7295b2246/" target="_blank" rel="author noopener noreferrer" aria-label="Sairaj Balaji on LinkedIn (opens in a new tab)"><b aria-hidden="true">in</b>LinkedIn <span aria-hidden="true">↗</span></a>
-  </footer>
+  <footer class="creator-footer vzcredit"><a href="LICENSE.txt" target="_blank" rel="noopener">Based on Undertone © sparkyniner (Sairaj Balaji) · MIT License</a></footer>
 </main>
 <script src="lib/nacl-fast.min.js"></script><script src="core.js"></script><script src="seal.js"></script>
 <script src="music.js"></script><script src="music-mic.js"></script><script src="music-ui.js"></script>

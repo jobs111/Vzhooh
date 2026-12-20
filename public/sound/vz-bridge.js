@@ -15,16 +15,20 @@
       if (R.stop()) resumeWanted = true;
       return resumeWanted;
     },
-    /** Turn sound back on if pause() turned it off. Resolves to true when the microphone is listening again. */
-    resume() {
+    /** Turn sound back on if pause() turned it off (or, with force, because it was on before Vzhooh reloaded this
+     *  page with a newer version). Resolves to true when the microphone is listening again. */
+    resume(force) {
       const R = room();
-      if (!R || !resumeWanted) return Promise.resolve(false);
+      if (!R || !(resumeWanted || force)) return Promise.resolve(false);
       resumeWanted = false;
       return Promise.resolve(R.start()).then(() => !!R.started(), () => false);
     },
+    /** queued counts only what carries a post or a message: presence beacons, key announcements and requests
+     *  (items Undertone rebuilds by itself whenever they are due) are not the person's messages. */
     state() {
       const R = room(), q = R && R._test && R._test.txq;
-      return { ready: !!R, on: !!(R && R.started && R.started()), queued: q ? q.length : 0, resume: resumeWanted };
+      const queued = q ? q.filter(x => x && !x.refresh && !/^(BEACON|AUTHOR:)/.test(x.key)).length : 0;
+      return { ready: !!R, on: !!(R && R.started && R.started()), queued, resume: resumeWanted };
     },
   };
   // Undertone sets #feed in the address while the page is still loading, and the browser then jumps to that

@@ -727,7 +727,7 @@ const tests = {
       const navText = () => f.evaluate(() => [...document.querySelectorAll('nav [data-tab]')].map(a => a.textContent.trim()).join('|'));
       ok('sound mode is in Russian', (await navText()) === 'Лента|Сообщения|Рядом|Профиль' && (await f.textContent('#start')).includes('Включить'), await navText());
       const english = () => f.evaluate(() => {
-        const out = [], allow = /Undertone|ggwave|LinkedIn|Sairaj Balaji|\b[CS]\d{2}\b|\bv\d+(\.\d+)*\b|\bWAV\b|\bMP3\b|\bM4A\b|\bID\b|8-PSK|Wi.Fi|HTTPS|Android|^in$/g;
+        const out = [], allow = /ggwave|\b[CS]\d{2}\b|\bv\d+(\.\d+)*\b|\bWAV\b|\bMP3\b|\bM4A\b|\bID\b|8-PSK|Wi.Fi|HTTPS|Android|^in$/g;
         const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
         for (let n = w.nextNode(); n; n = w.nextNode()) {
           const el = n.parentElement; if (!el || el.closest('script,style,#log,code,.mono,textarea') || !el.getClientRects().length) continue;
@@ -737,8 +737,23 @@ const tests = {
       });
       const left = await english();
       ok('no English left on the sound screen', left.length === 0, left.slice(0, 5).join(' | '));
+      // our name on top; the original author's credit only as one tiny line at the bottom of Profile (MIT)
+      const brand = () => f.evaluate(() => { const b = document.querySelector('header .brand'); return b ? { text: b.textContent.trim(), w: b.getBoundingClientRect().width } : null; });
+      ok('ВЖУХ-Х on top of sound mode instead of Undertone', (await brand())?.text === 'ВЖУХ-Х', JSON.stringify(await brand()));
+      const seen = () => f.evaluate(() => [...document.querySelectorAll('body *')].filter(e => e.getClientRects().length && /Undertone|LinkedIn|Sairaj/i.test([...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(''))).map(e => ({ cls: e.className, text: e.textContent.trim().slice(0, 90), size: parseFloat(getComputedStyle(e).fontSize) })));
+      ok('no Undertone name or author byline on the feed', (await seen()).length === 0, JSON.stringify(await seen()));
+      await f.click('nav [data-tab="you"]');
+      await f.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      const credit = await until(async () => { const x = await seen(); return x.length ? x : null; }, 3000);
+      ok('Profile: the license credit is one small line at the very bottom', !!credit && credit.length === 1 && credit[0].size <= 11 && /Основано на Undertone © sparkyniner \(Sairaj Balaji\) · лицензия MIT/.test(credit[0].text), JSON.stringify(credit));
+      ok('the credit links to the MIT license', (await f.getAttribute('.vzcredit a', 'href')) === 'LICENSE.txt');
+      const lic = await p.evaluate(async () => (await fetch('sound/LICENSE.txt')).text());
+      ok('the license text ships with sound mode', /MIT License/.test(lic) && /Copyright \(c\) 2026 sparkyniner/.test(lic) && /Permission is hereby granted/.test(lic));
+      await f.click('nav [data-tab="feed"]');
       await p.click('#lang-en');
       ok('switch EN: the bar and sound mode turn English at once', !!(await until(async () => (await navText()) === 'Feed|Messages|Nearby|You' && (await p.textContent('#modebar')).includes('Network'), 5000)));
+      ok('…the name on top is Vzhooh in English', (await brand())?.text === 'Vzhooh', JSON.stringify(await brand()));
+      ok('…and the Undertone name does not show in English either', (await seen()).length === 0, JSON.stringify(await seen()));
       await p.click('#lang-ru');
       ok('switch RU: back to Russian', !!(await until(async () => (await navText()) === 'Лента|Сообщения|Рядом|Профиль' && (await p.textContent('#modebar')).includes('Сеть'), 5000)));
       ok('sound screen opens at the top (no anchor jump)', !!(await until(() => f.evaluate(() => scrollY === 0), 3000)), String(await f.evaluate(() => scrollY)));
@@ -752,7 +767,8 @@ const tests = {
       ok('back to network mode', !!(await until(() => p.evaluate(() => !location.hash && !document.getElementById('shell').classList.contains('snd')))));
       const off = await until(() => f.evaluate(() => { const m = ROOM._test.modem; return !ROOM.started() && !m.stream && !m.ctx ? true : null; }), 6000);
       ok('sound paused: microphone released, audio closed', !!off);
-      ok('pause notice shown', !!(await until(() => p.evaluate(() => /Звук на паузе/.test(document.querySelector('.toast')?.textContent || '')), 3000)));
+      const toast = await until(() => p.evaluate(() => { const x = document.querySelector('.toast')?.textContent || ''; return /Звук на паузе/.test(x) ? x : null; }), 3000);
+      ok('pause notice shown (nothing was sent: no «queued» count)', !!toast && !/очеред/.test(toast), String(toast));
       ok('home screen usable again', await p.locator('#act-chat').isVisible());
       await p.click('#lang-en');
       ok('language switch on the network screen redraws it in English', !!(await until(async () => (await p.textContent('#act-chat')).includes('New chat'), 5000)));
@@ -801,17 +817,128 @@ const tests = {
     await p.context().setOffline(true);
     await p.click('#mode-snd');
     const note = () => p.evaluate(() => document.querySelector('.sndmsg')?.textContent || '');
-    ok('offline first open: a clear note instead of a blank screen', !!(await until(async () => /ещё не загружался/.test(await note()) && /Повторить/.test(await note()), 5000)), await note());
+    ok('offline first open: a clear note instead of a blank screen', !!(await until(async () => /ещё не успел сохраниться/.test(await note()) && /Повторить/.test(await note()), 5000)), await note());
     await p.click('#lang-en');
-    ok('the note follows the language switch', !!(await until(async () => /has not been loaded/.test(await note()) && /Try again/.test(await note()), 3000)), await note());
+    ok('the note follows the language switch', !!(await until(async () => /has not been saved/.test(await note()) && /Try again/.test(await note()), 3000)), await note());
     await p.click('#lang-ru');
-    ok('…and back in Russian', !!(await until(async () => /ещё не загружался/.test(await note()), 3000)));
+    ok('…and back in Russian', !!(await until(async () => /ещё не успел сохраниться/.test(await note()), 3000)));
     await p.context().setOffline(false);
     await p.click('.sndmsg button');
     const f = await until(async () => { const x = p.frames().find(y => y.url().includes('/sound/')); return x && await x.evaluate(() => !!(window.ROOM && window.VZ_SOUND)).catch(() => false) ? x : null; }, 20000);
     ok('«Повторить» loads sound mode once the internet is back', !!f);
     if (f) ok('…in Russian', !!(await until(() => f.evaluate(() => document.querySelector('nav [data-tab="feed"]')?.textContent.trim() === 'Лента'), 5000)));
     await p.context().close();
+  },
+  async soundcache(browser) {
+    // Sound mode is saved on the device in advance — without ever opening it — and then works with no internet at all.
+    const p = await ctx(browser, { sw: true }, { width: 390, height: 780 });
+    await p.goto(URL0);
+    const regs = () => p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r => [r.scope.replace(location.origin, ''), !!r.active]));
+    ok('the site and sound mode are saved without opening sound mode', !!(await until(async () => (await regs()).filter(r => r[1]).length === 2, 25000)), JSON.stringify(await regs()));
+    ok('…the sound screen itself was never opened', await p.locator('iframe.sndframe').count() === 0);
+    const files = await until(() => p.evaluate(async () => { const k = (await caches.keys()).find(x => x.startsWith('undertone:')); const n = k ? (await (await caches.open(k)).keys()).length : 0; return n >= 38 ? n : null; }), 15000);
+    ok('every sound mode file is in the saved copy', !!files, String(files));
+    await p.click('#home-menu'); await p.getByRole('button', { name: /Настройки/ }).click();
+    const offTxt = () => p.evaluate(() => document.querySelector('#offline-state')?.textContent || '');
+    ok('settings: «saved on this device»', !!(await until(async () => /Сохранено на этом устройстве/.test(await offTxt()), 10000)), await offTxt());
+    await p.context().setOffline(true);
+    await p.goto(URL0);
+    ok('without internet the site opens from the saved copy', !!(await until(() => p.locator('#mode-snd').isVisible(), 10000)));
+    await p.click('#mode-snd');
+    const f = await until(async () => { const x = p.frames().find(y => y.url().includes('/sound/')); return x && await x.evaluate(() => !!(window.ROOM && window.VZ_SOUND)).catch(() => false) ? x : null; }, 20000);
+    ok('sound mode opens without internet', !!f);
+    if (f) {
+      ok('…in Russian, with ВЖУХ-Х on top', !!(await until(() => f.evaluate(() => [...document.querySelectorAll('nav [data-tab]')].map(a => a.textContent.trim()).join('|') === 'Лента|Сообщения|Рядом|Профиль' && document.querySelector('header .brand')?.textContent.trim() === 'ВЖУХ-Х'), 5000)));
+      await f.click('#start');
+      ok('…and the microphone turns on with no internet', !!(await until(() => f.evaluate(() => ROOM.started()), 25000)));
+    }
+    await p.context().setOffline(false);
+  },
+  async soundupd(_browser) {
+    // A newer sound mode is published while the app is open. It is saved in the background, and the sound screen
+    // switches to it only at a calm moment: never over a typed draft or while the microphone is in use on screen.
+    const srvm = require('./serve.cjs');
+    const swSrc = fs.readFileSync(path.join(DIST, 'sound', 'sw.js'), 'utf8'), brSrc = fs.readFileSync(path.join(DIST, 'sound', 'vz-bridge.js'), 'utf8');
+    const publish = n => {
+      srvm.overrides['/sound/sw.js'] = { type: 'text/javascript', body: swSrc.replace(/(const CACHE = PREFIX \+ 'vz-[0-9a-f]+)'/, `$1-t${n}'`) };
+      srvm.overrides['/sound/vz-bridge.js'] = { type: 'text/javascript', body: brSrc + `\nwindow.__vzNew = ${n};\n` };
+    };
+    // real autoplay rules: after a reload nobody has tapped inside the new page
+    const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+    try {
+      const p = await ctx(b, { sw: true }, { width: 390, height: 780 });
+      await p.goto(URL0);
+      const regs = () => p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).filter(r => r.active).length);
+      ok('saved in advance', !!(await until(async () => (await regs()) === 2, 25000)));
+      await p.click('#mode-snd');
+      const fr = async () => { const x = p.frames().find(y => y.url().includes('/sound/')); return x && await x.evaluate(() => !!(window.ROOM && window.VZ_SOUND)).catch(() => false) ? x : null; };
+      let f = await until(fr, 20000);
+      ok('sound mode opens from its saved copy', !!f && await f.evaluate(() => !!navigator.serviceWorker.controller));
+      const saved = n => until(() => p.evaluate(k => caches.keys().then(ks => ks.some(x => x.endsWith('-t' + k))), n), 20000);
+      const fresh = (n, ms = 20000) => until(async () => { const x = await fr(); return x && await x.evaluate(k => window.__vzNew === k && !window.__old, n).catch(() => false) ? x : null; }, ms);
+      const check = () => p.evaluate(() => dispatchEvent(new Event('online')));   // the app looks for a newer version
+      // 1) microphone off, nothing typed: the newer version is shown soon after it is saved
+      await f.evaluate(() => { window.__old = 1; });
+      publish(1); await check();
+      f = await fresh(1);
+      ok('mic off, nothing typed: the new version replaces the page by itself', !!f);
+      if (!f) return;
+      ok('…still in Russian, still ВЖУХ-Х', (await f.evaluate(() => document.querySelector('nav [data-tab="feed"]').textContent.trim() + '|' + document.querySelector('header .brand').textContent.trim())) === 'Лента|ВЖУХ-Х');
+      await f.evaluate(() => { window.__mark = 1; });
+      await p.waitForTimeout(3000);
+      ok('…and only once (no reload loop)', await f.evaluate(() => window.__mark === 1).catch(() => false));
+      // 2) a draft is typed: wait, keep the draft; once it is sent or cleared, update
+      await f.fill('#compose', 'черновик');
+      await f.evaluate(() => { window.__old = 1; });
+      publish(2); await check();
+      ok('version 2 saved in the background', !!(await saved(2)));
+      await p.waitForTimeout(6500);
+      ok('a typed draft is never thrown away by an update', await f.evaluate(() => window.__old === 1 && document.querySelector('#compose').value === 'черновик').catch(() => false));
+      await f.fill('#compose', '');
+      f = await fresh(2, 15000);
+      ok('draft cleared: the update follows within seconds', !!f);
+      if (!f) return;
+      // 3) microphone on screen: no reload while listening; it happens when the person leaves, and the mic comes back
+      await f.click('#start');
+      ok('microphone on', !!(await until(() => f.evaluate(() => ROOM.started()), 25000)));
+      await f.evaluate(() => { window.__old = 1; });
+      publish(3); await check();
+      ok('version 3 saved in the background', !!(await saved(3)));
+      await p.waitForTimeout(6500);
+      ok('no reload while the microphone is on screen', await f.evaluate(() => window.__old === 1 && ROOM.started()).catch(() => false));
+      await p.click('#mode-net');
+      f = await fresh(3);
+      ok('left sound mode: the newer version is loaded meanwhile', !!f);
+      if (!f) {
+        console.log('   debug:', JSON.stringify(await p.evaluate(async () => {
+          const w = document.querySelector('iframe.sndframe').contentWindow, regs = await navigator.serviceWorker.getRegistrations();
+          return { st: w.VZ_SOUND?.state(), vz: w.__vzNew, old: w.__old, txq: (w.ROOM?._test?.txq || []).map(x => Object.keys(x || {}).join(',')).slice(0, 5),
+            regs: regs.map(r => [r.scope, r.active?.scriptURL, r.waiting?.state, r.installing?.state]), caches: await caches.keys() };
+        })));
+        return;
+      }
+      ok('…with the microphone off while away', !(await f.evaluate(() => ROOM.started())));
+      await p.click('#mode-snd');
+      ok('back in sound mode: the microphone turns on again by itself', !!(await until(() => f.evaluate(() => ROOM.started()), 25000)));
+      ok('…in Russian', (await f.evaluate(() => document.querySelector('#statetext')?.textContent || '')).startsWith('Слушаю'));
+      // 4) an extra page (Music messages) on screen: it may be listening or encoding — never pulled away from it
+      await f.evaluate(() => { location.href = 'music.html'; });
+      const music = await until(async () => { const x = p.frames().find(y => /\/sound\/music\.html/.test(y.url())); return x && await x.evaluate(() => document.readyState === 'complete').catch(() => false) ? x : null; }, 15000);
+      ok('Music messages open inside sound mode', !!music);
+      if (!music) return;
+      await music.evaluate(() => { window.__old = 1; });
+      publish(4); await check();
+      ok('version 4 saved in the background', !!(await saved(4)));
+      await p.waitForTimeout(6500);
+      ok('an extra page on screen is not reloaded under the person', await music.evaluate(() => window.__old === 1 && /music\.html/.test(location.pathname)).catch(() => false));
+      await p.click('#mode-net');
+      f = await fresh(4);
+      ok('left sound mode: back to the main page, already the newer version', !!f);
+      await p.click('#mode-snd');
+    } finally {
+      delete srvm.overrides['/sound/sw.js']; delete srvm.overrides['/sound/vz-bridge.js'];
+      await b.close();
+    }
   },
   async soundair(browser) {
     // Two devices, sound only: whatever one plays reaches the other's "microphone" (no speakers, no network between them).

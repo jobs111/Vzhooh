@@ -2,7 +2,7 @@
 import { app, VERSION } from './app';
 import { adminGrantView, adminQrBlock, adminView, statsView } from './admin';
 import { chatView } from './chat';
-import { hideSound, initModes, setModebar, showSound } from './modes';
+import { hideSound, initModes, offlineState, setModebar, showSound } from './modes';
 import { ownerCreate, ownerUnlock } from './crypto';
 import { diagView } from './diag';
 import { lang, setLang, t } from './i18n';
@@ -321,11 +321,24 @@ function settingsView() {
     own.append(h('h2', '👑 ' + t('ownerIn')), app.cert ? h('p.hint', t('aqUntil', new Date(app.cert.exp).toLocaleDateString())) : h('p.hint', t('aqHow')), h('button', { onclick: async () => { await app.setOwnerKey(null, false); go('', true); } }, t('ownerOut')));
   } else own.append(h('button', { onclick: () => go('own') }, t('ownerLogin')));
 
+  // saved for use without internet (sound mode included)
+  const offSt = h('p#offline-state', '…');
+  const showOff = async () => {
+    const s = await offlineState();
+    offSt.textContent = t(s === 'ready' ? 'offReady' : s === 'saving' ? 'offSaving' : s === 'none' ? 'offNone' : 'offOff');
+    if (s === 'saving' && offSt.isConnected) setTimeout(() => void showOff(), 1500);
+  };
+  void showOff();
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+  const offCard = h('section.card', h('h2', '📦 ' + t('offTitle')), offSt, h('p.hint', t('offHow')), ios && !standalone ? h('p.hint', t('offIos')) : null);
+
   mount(h('div.page', bar(t('settings')), h('main.body',
     field(t('lang'), lng),
     h('label.check', low, h('span', t('lowData'))),
     h('label.check', rr, h('span', t('readRcpt'))),
     field(t('myName'), (() => { const i = h('input', { type: 'text', maxLength: 24, value: conf.get('nick', ''), placeholder: 'Админ' }) as HTMLInputElement; i.onchange = () => conf.set('nick', i.value.trim()); return i; })()),
+    offCard,
     own,
     h('details', h('summary', '🛠 ' + t('diag') + ' / network'),
       field(t('antiFreeze'), af),
