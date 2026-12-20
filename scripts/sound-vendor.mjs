@@ -6,10 +6,11 @@
 //
 // The copy is pinned on purpose: Undertone runs on the same site as the chats, so a new version is
 // taken deliberately (run this, test, commit), never automatically. Undertone's own files are copied
-// as they are, with three small, checked changes for Vzhooh:
+// as they are, with four small, checked changes for Vzhooh:
 //   1. app.js gets ROOM.stop(): a clean stop, so switching to network mode frees the microphone;
 //   2. index.html loads vz-bridge.js (scripts/sound-bridge.js), the pause/resume bridge;
-//   3. sw.js is built the way Undertone's own build does it (file list inlined, versioned cache name).
+//   3. every page loads vz-ru.js (scripts/sound-ru.js) first: Russian on screen, following Vzhooh's language;
+//   4. sw.js is built the way Undertone's own build does it (file list inlined, versioned cache name).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -70,9 +71,13 @@ const STOP = `
     return true;
   };
 `;
+const RU = '<script src="vz-ru.js"></script>\n';
+const page = (name, t) => patch(t.replace('<html lang="en">', '<html lang="en" data-static>'), name, '<head>\n', RU);
 const transform = {
   'app.js': t => patch(t, 'app.js', '  ROOM.started = () => modem.started;\n', STOP),
-  'index.html': t => patch(t.replace('<html lang="en">', '<html lang="en" data-static>'), 'index.html', '</body>', '<script src="vz-bridge.js"></script>\n', 'before'),
+  'index.html': t => patch(page('index.html', t), 'index.html', '</body>', '<script src="vz-bridge.js"></script>\n', 'before'),
+  'music.html': t => page('music.html', t),
+  'range.html': t => page('range.html', t),
 };
 
 // ---------- copy ----------
@@ -92,12 +97,13 @@ for (const name of [...files, 'site-files.js']) {
   write(name, data);
 }
 write('vz-bridge.js', readFileSync(join(root, 'scripts', 'sound-bridge.js')));
+write('vz-ru.js', readFileSync(join(root, 'scripts', 'sound-ru.js')));
 write('LICENSE.txt', readFileSync(join(src, 'LICENSE')));
 if (existsSync(join(src, 'docs', 'THIRD_PARTY.md'))) write('THIRD_PARTY.txt', readFileSync(join(src, 'docs', 'THIRD_PARTY.md')));
 
 // Service worker, built like Undertone's own GitHub Pages build: the file list is inlined (so a browser
 // that still has an old site-files.js cannot mix versions) and the cache name carries a content hash.
-const cached = [...files, 'vz-bridge.js'];
+const cached = [...files, 'vz-bridge.js', 'vz-ru.js'];
 let sw = readFileSync(join(app, 'sw.js'), 'utf8');
 sw = patch(sw, 'sw.js', "importScripts('./site-files.js');", '', 'before').replace("importScripts('./site-files.js');", 'const SITE_FILES = ' + JSON.stringify(cached) + ';');
 const revision = hash.update(sw).digest('hex').slice(0, 16);

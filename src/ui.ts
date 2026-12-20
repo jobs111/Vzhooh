@@ -344,7 +344,7 @@ function settingsView() {
 
 export function initUi() {
   document.title = t('app');
-  initModes(text => toast(text, 4500));
+  initModes(text => toast(text, 4500), () => { document.title = t('app'); void route(); });
   addEventListener('hashchange', () => void route());
   addEventListener('pointerdown', unlockAudio, { once: true });
   const title = () => {

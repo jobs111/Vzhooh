@@ -723,10 +723,29 @@ const tests = {
       const geo = await p.evaluate(() => { const r = document.querySelector('iframe.sndframe').getBoundingClientRect(), a = document.getElementById('app'); return { top: r.top, h: r.height, w: r.width, vw: innerWidth, vh: innerHeight, appHidden: getComputedStyle(a).visibility === 'hidden', inert: a.inert }; });
       ok('sound pane fills the screen under the bar; network pane hidden and inert', geo.top >= 40 && geo.top < 70 && geo.top + geo.h <= geo.vh + 1 && geo.w === geo.vw && geo.appHidden && geo.inert, JSON.stringify(geo));
       ok('Undertone tabs visible inside', await f.locator('nav [data-tab="messages"]').isVisible());
+      // language: Russian by default here, nothing left in English, and a live switch RU ⇄ EN
+      const navText = () => f.evaluate(() => [...document.querySelectorAll('nav [data-tab]')].map(a => a.textContent.trim()).join('|'));
+      ok('sound mode is in Russian', (await navText()) === 'Лента|Сообщения|Рядом|Профиль' && (await f.textContent('#start')).includes('Включить'), await navText());
+      const english = () => f.evaluate(() => {
+        const out = [], allow = /Undertone|ggwave|LinkedIn|Sairaj Balaji|\b[CS]\d{2}\b|\bv\d+(\.\d+)*\b|\bWAV\b|\bMP3\b|\bM4A\b|\bID\b|8-PSK|Wi.Fi|HTTPS|Android|^in$/g;
+        const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) {
+          const el = n.parentElement; if (!el || el.closest('script,style,#log,code,.mono,textarea') || !el.getClientRects().length) continue;
+          if (/[A-Za-z]{2,}/.test(n.data.trim().replace(allow, ''))) out.push(n.data.trim().slice(0, 80));
+        }
+        return out;
+      });
+      const left = await english();
+      ok('no English left on the sound screen', left.length === 0, left.slice(0, 5).join(' | '));
+      await p.click('#lang-en');
+      ok('switch EN: the bar and sound mode turn English at once', !!(await until(async () => (await navText()) === 'Feed|Messages|Nearby|You' && (await p.textContent('#modebar')).includes('Network'), 5000)));
+      await p.click('#lang-ru');
+      ok('switch RU: back to Russian', !!(await until(async () => (await navText()) === 'Лента|Сообщения|Рядом|Профиль' && (await p.textContent('#modebar')).includes('Сеть'), 5000)));
       ok('sound screen opens at the top (no anchor jump)', !!(await until(() => f.evaluate(() => scrollY === 0), 3000)), String(await f.evaluate(() => scrollY)));
       await p.screenshot({ path: path.join(OUT, 'sound-off.png') });
       await f.click('#start');
       ok('Turn on: microphone listening', !!(await until(() => f.evaluate(() => ROOM.started()), 25000)));
+      ok('status in Russian: «Слушаю»', !!(await until(async () => (await f.textContent('#statetext')).startsWith('Слушаю'), 5000)), await f.textContent('#statetext'));
       await p.screenshot({ path: path.join(OUT, 'sound-on.png') });
       // leave: the microphone is released and the speaker stops
       await p.click('#mode-net');
@@ -735,6 +754,10 @@ const tests = {
       ok('sound paused: microphone released, audio closed', !!off);
       ok('pause notice shown', !!(await until(() => p.evaluate(() => /Звук на паузе/.test(document.querySelector('.toast')?.textContent || '')), 3000)));
       ok('home screen usable again', await p.locator('#act-chat').isVisible());
+      await p.click('#lang-en');
+      ok('language switch on the network screen redraws it in English', !!(await until(async () => (await p.textContent('#act-chat')).includes('New chat'), 5000)));
+      await p.click('#lang-ru');
+      ok('…and back in Russian', !!(await until(async () => (await p.textContent('#act-chat')).includes('Новый чат'), 5000)));
       // come back: on again by itself
       await p.click('#mode-snd');
       ok('sound resumes by itself after returning', !!(await until(() => f.evaluate(() => ROOM.started()), 25000)));
@@ -769,6 +792,26 @@ const tests = {
       await p.screenshot({ path: path.join(OUT, 'sound-dark.png') });
       ok('no page errors inside sound mode', true);
     } finally { await b.close(); }
+  },
+  async soundoff(browser) {
+    // Sound mode opened for the very first time without internet: a clear note (in the chosen language) and a working retry.
+    const p = await ctx(browser, {}, { width: 390, height: 780 });
+    await p.goto(URL0);
+    await p.waitForSelector('#mode-snd');
+    await p.context().setOffline(true);
+    await p.click('#mode-snd');
+    const note = () => p.evaluate(() => document.querySelector('.sndmsg')?.textContent || '');
+    ok('offline first open: a clear note instead of a blank screen', !!(await until(async () => /ещё не загружался/.test(await note()) && /Повторить/.test(await note()), 5000)), await note());
+    await p.click('#lang-en');
+    ok('the note follows the language switch', !!(await until(async () => /has not been loaded/.test(await note()) && /Try again/.test(await note()), 3000)), await note());
+    await p.click('#lang-ru');
+    ok('…and back in Russian', !!(await until(async () => /ещё не загружался/.test(await note()), 3000)));
+    await p.context().setOffline(false);
+    await p.click('.sndmsg button');
+    const f = await until(async () => { const x = p.frames().find(y => y.url().includes('/sound/')); return x && await x.evaluate(() => !!(window.ROOM && window.VZ_SOUND)).catch(() => false) ? x : null; }, 20000);
+    ok('«Повторить» loads sound mode once the internet is back', !!f);
+    if (f) ok('…in Russian', !!(await until(() => f.evaluate(() => document.querySelector('nav [data-tab="feed"]')?.textContent.trim() === 'Лента'), 5000)));
+    await p.context().close();
   },
   async soundair(browser) {
     // Two devices, sound only: whatever one plays reaches the other's "microphone" (no speakers, no network between them).

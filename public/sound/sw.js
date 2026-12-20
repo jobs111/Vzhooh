@@ -1,7 +1,7 @@
 // Scope the offline cache to this app, even when other projects share the host.
-const SITE_FILES = ["air.js","app.js","capture.js","chirp.js","combine.js","core.js","creator.css","decoder-worker.js","index.html","jam.js","landscape.js","lib/ggwave.js","lib/nacl-fast.min.js","longsync.js","mac.js","manifest.json","modem.js","msg-ui.js","music-mic.js","music-ui.js","music-worker.js","music.html","music.js","progress.js","range.html","range.js","relay-180.png","relay-192.png","relay-32.png","relay-512.png","relay-wordmark.svg","relay.svg","rs.js","seal.js","selftest-worker.js","vz-bridge.js"];
+const SITE_FILES = ["air.js","app.js","capture.js","chirp.js","combine.js","core.js","creator.css","decoder-worker.js","index.html","jam.js","landscape.js","lib/ggwave.js","lib/nacl-fast.min.js","longsync.js","mac.js","manifest.json","modem.js","msg-ui.js","music-mic.js","music-ui.js","music-worker.js","music.html","music.js","progress.js","range.html","range.js","relay-180.png","relay-192.png","relay-32.png","relay-512.png","relay-wordmark.svg","relay.svg","rs.js","seal.js","selftest-worker.js","vz-bridge.js","vz-ru.js"];
 const PREFIX = 'undertone:' + self.registration.scope + ':';
-const CACHE = PREFIX + 'vz-c0198244d70d74ff';
+const CACHE = PREFIX + 'vz-d8472e5faa35d740';
 const FILES = ['./', ...SITE_FILES];
 
 self.addEventListener('install', event => {

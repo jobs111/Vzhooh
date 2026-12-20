@@ -4,7 +4,7 @@
 // Sound mode works while its tab is open: leaving it frees the microphone and the speaker (so its signals never
 // mix with a call or a voice message), and coming back turns it on again.
 import { app } from './app';
-import { t } from './i18n';
+import { lang, Lang, setLang, t } from './i18n';
 import { h } from './util';
 
 const shell = document.getElementById('shell')!;
@@ -23,6 +23,7 @@ let navs = 0;                // page changes inside the sound frame since it was
 let wantBar = false;
 export let soundOn = false;
 let notify: (text: string) => void = () => {};
+let relang: () => void = () => {};
 
 const api = (): SoundApi | undefined => {
   try { return (frame?.contentWindow as any)?.VZ_SOUND; } catch { return undefined; }
@@ -35,8 +36,21 @@ function drawBar() {
     h('span.mic', '🌐'), h('span', t('modeNet')), h('span.mbadge', { hidden: true }));
   const snd = h('button.mseg#mode-snd', { role: 'tab', type: 'button', onclick: () => switchMode(true) },
     h('span.mic', '🔊'), h('span', t('modeSound')));
-  bar.replaceChildren(h('div.seg2', { role: 'tablist', 'aria-label': t('modeLabel') }, h('span.thumb', { 'aria-hidden': 'true' }), net, snd));
+  const lb = (l: Lang, label: string) => h('button.lseg#lang-' + l, { type: 'button', 'aria-pressed': String(lang === l), onclick: () => changeLang(l) }, label);
+  bar.replaceChildren(h('div.seg2', { role: 'tablist', 'aria-label': t('modeLabel') }, h('span.thumb', { 'aria-hidden': 'true' }), net, snd),
+    h('div.langsw', { role: 'group', 'aria-label': t('lang') }, lb('ru', 'RU'), lb('en', 'EN')));
   sync();
+}
+/** Language for the whole app: the network screens and sound mode (Undertone follows it live). */
+function changeLang(l: Lang) {
+  if (l === lang) return;
+  setLang(l);
+  drawBar();
+  try { (frame?.contentWindow as any)?.VZ_LANG?.set(l); } catch { /* ignore */ }
+  if (pane && !frame && pane.querySelector('.sndmsg')) offline();     // the "no connection" note, in the new language
+  pane?.querySelector('.sndmsg .spin + p')?.replaceChildren(t('sndLoading'));
+  if (frame) frame.title = t('modeSound');
+  if (!soundOn) relang();      // in sound mode the network screen is drawn again when the user comes back
 }
 function sync() {
   bar.hidden = !(wantBar || soundOn);
@@ -75,17 +89,18 @@ function ensurePane() {
   panes.append(pane);
   sync();
 }
+/** Sound mode has never been opened and there is no internet: say so, with a retry button. */
+function offline() {
+  pane!.replaceChildren(h('div.sndmsg', h('p', '📡'), h('p', t('sndOffline')),
+    h('button.primary', { onclick: () => { pane!.replaceChildren(); void load(); } }, t('retry2'))));
+}
 function load(): Promise<void> {
   return loading ||= doLoad().finally(() => { loading = null; });
 }
 async function doLoad() {
   ensurePane();
   if (frame) return;
-  if (!navigator.onLine && !(await soundCached())) {
-    pane!.replaceChildren(h('div.sndmsg', h('p', '📡'), h('p', t('sndOffline')),
-      h('button.primary', { onclick: () => { pane!.replaceChildren(); void load(); } }, t('retry2'))));
-    return;
-  }
+  if (!navigator.onLine && !(await soundCached())) { offline(); return; }
   const wait = h('div.sndmsg', h('div.spin', { 'aria-hidden': 'true' }), h('p', t('sndLoading')));
   const f = frame = h('iframe.sndframe', {
     src: SOUND_URL, title: t('modeSound'), allow: 'microphone; autoplay; clipboard-write; screen-wake-lock',
@@ -127,8 +142,9 @@ export function hideSound() {
   }
 }
 
-export function initModes(toast: (text: string) => void) {
+export function initModes(toast: (text: string) => void, redraw: () => void) {
   notify = text => toast(text);
+  relang = redraw;
   drawBar();
   app.on('rooms', sync);
   app.on('notify', sync);

@@ -166,7 +166,7 @@ button.sm { padding: 6px 10px; font-size: 13px; flex: none; }
 .sndmsg p { margin: 0; max-width: 360px; } .sndmsg p:first-child { font-size: 34px; }
 .spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #dfe5ee; border-top-color: #2854e8; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.modebar { flex: none; display: flex; justify-content: center; padding: max(6px, env(safe-area-inset-top)) 12px 6px; background: var(--card); border-bottom: 1px solid var(--line);
+.modebar { flex: none; display: flex; justify-content: center; align-items: center; gap: 8px; padding: max(6px, env(safe-area-inset-top)) 12px 6px; background: var(--card); border-bottom: 1px solid var(--line);
   transition: background .34s ease, border-color .34s ease; }
 #shell.mb .page > .bar:first-child { padding-top: 8px; }
 .seg2 { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 420px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
@@ -182,3 +182,9 @@ button.sm { padding: 6px 10px; font-size: 13px; flex: none; }
 #shell.snd .seg2 .thumb { background: #2854e8; }
 #shell.snd .mseg { color: #52617a; } #shell.snd .mseg[aria-selected="true"] { color: #fff; }
 @media (prefers-reduced-motion: reduce) { #app, .sndpane, .seg2 .thumb, #shell.snd #app, #shell.snd .sndpane { transition: none !important; } }
+
+.langsw { flex: none; display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
+.lseg { border: 0; background: none; padding: 6px 8px; min-height: 32px; font-size: 12.5px; font-weight: 700; border-radius: 7px; color: var(--mut); letter-spacing: .02em; }
+.lseg[aria-pressed="true"] { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px #0002; }
+#shell.snd .langsw { background: #f3f6fb; border-color: #dfe5ee; } #shell.snd .lseg { color: #52617a; } #shell.snd .lseg[aria-pressed="true"] { background: #fff; color: #131e35; }
+.seg2 { flex: 1 1 auto; }
