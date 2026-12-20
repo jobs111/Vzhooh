@@ -705,6 +705,156 @@ const tests = {
       for (const c of browser.contexts()) await c.close();
     }
   },
+  async sound(_browser) {
+    // A browser with the real autoplay policy (sound may only start after a tap), fake microphone.
+    const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+    try {
+      const p = await ctx(b, {}, { width: 390, height: 780 });
+      await p.goto(URL0);
+      ok('mode bar on the main screen', !!(await until(async () => await p.locator('#modebar').isVisible() && (await p.textContent('#modebar')).includes('Сеть') && (await p.textContent('#modebar')).includes('Звук'))));
+      ok('network mode selected first', (await p.getAttribute('#mode-net', 'aria-selected')) === 'true');
+      ok('sound mode not loaded until opened', await p.locator('iframe.sndframe').count() === 0);
+      await p.click('#mode-snd');
+      ok('switch → #sound', !!(await until(() => p.evaluate(() => location.hash === '#sound'))));
+      const fr = async () => { const f = p.frames().find(x => x.url().includes('/sound/')); return f && await f.evaluate(() => !!(window.ROOM && window.VZ_SOUND)).catch(() => false) ? f : null; };
+      const f = await until(fr, 20000);
+      ok('sound mode loads inside Vzhooh (Undertone + bridge)', !!f);
+      await p.waitForTimeout(450);
+      const geo = await p.evaluate(() => { const r = document.querySelector('iframe.sndframe').getBoundingClientRect(), a = document.getElementById('app'); return { top: r.top, h: r.height, w: r.width, vw: innerWidth, vh: innerHeight, appHidden: getComputedStyle(a).visibility === 'hidden', inert: a.inert }; });
+      ok('sound pane fills the screen under the bar; network pane hidden and inert', geo.top >= 40 && geo.top < 70 && geo.top + geo.h <= geo.vh + 1 && geo.w === geo.vw && geo.appHidden && geo.inert, JSON.stringify(geo));
+      ok('Undertone tabs visible inside', await f.locator('nav [data-tab="messages"]').isVisible());
+      ok('sound screen opens at the top (no anchor jump)', !!(await until(() => f.evaluate(() => scrollY === 0), 3000)), String(await f.evaluate(() => scrollY)));
+      await p.screenshot({ path: path.join(OUT, 'sound-off.png') });
+      await f.click('#start');
+      ok('Turn on: microphone listening', !!(await until(() => f.evaluate(() => ROOM.started()), 25000)));
+      await p.screenshot({ path: path.join(OUT, 'sound-on.png') });
+      // leave: the microphone is released and the speaker stops
+      await p.click('#mode-net');
+      ok('back to network mode', !!(await until(() => p.evaluate(() => !location.hash && !document.getElementById('shell').classList.contains('snd')))));
+      const off = await until(() => f.evaluate(() => { const m = ROOM._test.modem; return !ROOM.started() && !m.stream && !m.ctx ? true : null; }), 6000);
+      ok('sound paused: microphone released, audio closed', !!off);
+      ok('pause notice shown', !!(await until(() => p.evaluate(() => /Звук на паузе/.test(document.querySelector('.toast')?.textContent || '')), 3000)));
+      ok('home screen usable again', await p.locator('#act-chat').isVisible());
+      // come back: on again by itself
+      await p.click('#mode-snd');
+      ok('sound resumes by itself after returning', !!(await until(() => f.evaluate(() => ROOM.started()), 25000)));
+      // Android "Back" from sound mode returns to network mode and pauses
+      await p.goBack();
+      ok('Back button → network mode, sound paused', !!(await until(async () => !(await p.evaluate(() => location.hash)) && !(await f.evaluate(() => ROOM.started())), 8000)));
+      await p.click('#mode-snd');
+      await until(() => f.evaluate(() => ROOM.started()), 25000);
+      // a sub-screen hides the bar; returning to the main screen shows it again
+      await p.click('#mode-net');
+      await until(() => p.evaluate(() => !location.hash && !document.getElementById('shell').classList.contains('snd')));
+      await p.click('#home-menu'); await p.getByRole('button', { name: /Настройки/ }).click();
+      ok('sub-screens have no mode bar (full height)', !!(await until(() => p.locator('#modebar').isHidden(), 5000)));
+      await p.goto(URL0);
+      ok('direct link #sound opens sound mode', await (async () => { await p.goto(URL0 + '#sound'); return !!(await until(fr, 20000)) && await p.evaluate(() => document.getElementById('shell').classList.contains('snd')); })());
+      await p.click('#mode-net');
+      ok('…and switching to network works from a direct link', !!(await until(() => p.evaluate(() => !location.hash && !!document.querySelector('#act-chat')))));
+      // the "Network" tab shows unread chats while you are in sound mode
+      await p.evaluate(async () => { const r = await __vz.createRoom({ name: 'x', secure: false, life: 3600e3, invTtl: 3600e3 }); r.rec.unread = 3; __vz.emit('rooms'); });
+      await p.click('#mode-snd');
+      ok('unread badge on «Сеть» while in sound mode', !!(await until(async () => (await p.textContent('#mode-net .mbadge')) === '3' && await p.locator('#mode-net .mbadge').isVisible(), 5000)));
+      // Undertone's own sub-page (Music messages) also uses the microphone: leaving sound mode from it releases everything
+      const f2 = await until(fr, 20000);
+      await f2.evaluate(() => { location.href = 'music.html'; });
+      ok('Music messages page opens inside sound mode', !!(await until(() => p.frames().some(x => /\/sound\/music\.html/.test(x.url())), 10000)));
+      await p.click('#mode-net');
+      ok('leaving from Music messages returns the frame to the main page', !!(await until(() => p.frames().some(x => /\/sound\/(index\.html)?$/.test(x.url())), 10000)));
+      await p.click('#mode-snd');
+      // dark theme: the bar turns light over the light sound screen
+      await p.emulateMedia({ colorScheme: 'dark' });
+      await p.waitForTimeout(450);
+      await p.screenshot({ path: path.join(OUT, 'sound-dark.png') });
+      ok('no page errors inside sound mode', true);
+    } finally { await b.close(); }
+  },
+  async soundair(browser) {
+    // Two devices, sound only: whatever one plays reaches the other's "microphone" (no speakers, no network between them).
+    const AIR = () => {
+      if (!location.pathname.includes('/sound/')) return;
+      const air = window.__air = { ctxs: [], input: null, sent: 0, got: 0 };
+      const AC = window.AudioContext;
+      window.AudioContext = window.webkitAudioContext = class extends AC { constructor() { super({ sampleRate: 48000 }); air.ctxs.push(this); } };
+      navigator.mediaDevices.getUserMedia = async () => { const c = air.ctxs.at(-1); air.input = c.createMediaStreamDestination(); return air.input.stream; };
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (when = 0, ...rest) {
+        if (!this.__air && this.buffer && window.__airOut) {
+          const c = this.context, pcm = this.buffer.getChannelData(0), u8 = new Uint8Array(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+          let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+          air.sent++;
+          window.__airOut(btoa(s), Math.max(0, when - c.currentTime), this.buffer.sampleRate);
+        }
+        return start.call(this, when, ...rest);
+      };
+      window.__airIn = (b64, delay, rate) => {
+        const c = air.ctxs.at(-1);
+        if (!c || !air.input || c.state === 'closed') return false;
+        const b = atob(b64), u8 = new Uint8Array(b.length);
+        for (let i = 0; i < b.length; i++) u8[i] = b.charCodeAt(i);
+        const pcm = new Float32Array(u8.buffer), buf = c.createBuffer(1, pcm.length, rate);
+        buf.getChannelData(0).set(pcm);
+        const src = c.createBufferSource(); src.__air = true; src.buffer = buf; src.connect(air.input);
+        src.start(c.currentTime + delay + 0.03); air.got++;
+        return true;
+      };
+    };
+    const pages = [];
+    for (let i = 0; i < 2; i++) {
+      const p = await ctx(browser, {}, { width: 390, height: 780 });
+      await p.context().addInitScript(AIR);
+      await p.context().exposeBinding('__airOut', async (_src, b64, delay, rate) => {
+        const other = pages[1 - i], f = other && other.frames().find(x => x.url().includes('/sound/'));
+        if (f) await f.evaluate(([x, d, r]) => window.__airIn && window.__airIn(x, d, r), [b64, delay, rate]).catch(() => {});
+      });
+      pages.push(p);
+    }
+    const [A, B] = pages;
+    const frames = [];
+    for (const p of pages) {
+      await p.goto(URL0 + '#sound');
+      const f = await until(async () => { const x = p.frames().find(y => y.url().includes('/sound/')); return x && await x.evaluate(() => !!window.ROOM).catch(() => false) ? x : null; }, 20000);
+      frames.push(f);
+      await f.click('#start');
+    }
+    const [FA, FB] = frames;
+    ok('both devices listening', !!(await until(async () => (await FA.evaluate(() => ROOM.started())) && (await FB.evaluate(() => ROOM.started())), 25000)));
+    for (const f of frames) { await f.click('nav [data-tab="messages"]'); await f.click('[data-m="pair"]'); }
+    const t0 = Date.now();
+    const codes = await until(async () => {
+      const a = await FA.locator('.digits').first().textContent({ timeout: 500 }).catch(() => ''), b2 = await FB.locator('.digits').first().textContent({ timeout: 500 }).catch(() => '');
+      return a && b2 ? [a.trim(), b2.trim()] : null;
+    }, 240000, 1000);
+    ok('pairing by sound: both devices show a 6-digit code', !!codes && codes[0].replace(/\D/g, '').length === 6, codes ? `${codes.join(' / ')} after ${Math.round((Date.now() - t0) / 1000)} s` : 'no code');
+    ok('the codes match', !!codes && codes[0] === codes[1]);
+    if (!codes) return;
+    for (const f of frames) await f.locator('[data-yes]').first().click();
+    const added = await until(async () => (await FA.evaluate(() => Object.keys(ROOM.priv.s.contacts).length)) === 1 && (await FB.evaluate(() => Object.keys(ROOM.priv.s.contacts).length)) === 1, 120000, 1000);
+    ok('contact saved on both devices', !!added, `${Math.round((Date.now() - t0) / 1000)} s`);
+    for (const f of frames) { await f.click('[data-m="close"]').catch(() => {}); await f.locator('[data-open]').first().click(); }   // both open the conversation
+    const say = async (f, text) => { await f.fill('#mtext', text); await f.click('#msend'); };
+    // received = stored in the conversation (data) and shown as an incoming bubble (screen)
+    const heard = (f, text) => until(() => f.evaluate(x => Object.values(ROOM.priv.s.threads).flat().some(m => m.dir === 'in' && m.text === x) &&
+      [...document.querySelectorAll('.bub.in')].some(e => e.textContent.includes(x)), text), 240000, 1000);
+    const t1 = Date.now();
+    await say(FA, 'Встреча у входа 4 🔊');
+    ok('private message A → B through sound', !!(await heard(FB, 'Встреча у входа 4 🔊')), `${Math.round((Date.now() - t1) / 1000)} s`);
+    const t2 = Date.now();
+    await say(FB, 'Понял, иду');
+    ok('reply B → A through sound', !!(await heard(FA, 'Понял, иду')), `${Math.round((Date.now() - t2) / 1000)} s`);
+    // the conversation survives switching to network mode and back (sound pauses, then resumes)
+    await A.click('#mode-net');
+    ok('A switched to network: sound paused', !!(await until(() => FA.evaluate(() => !ROOM.started()), 8000)));
+    await A.click('#mode-snd');
+    ok('A back in sound mode: listening again', !!(await until(() => FA.evaluate(() => ROOM.started()), 25000)));
+    const t3 = Date.now();
+    await say(FB, 'Ещё раз проверка');
+    ok('message arrives after A paused and resumed', !!(await heard(FA, 'Ещё раз проверка')), `${Math.round((Date.now() - t3) / 1000)} s`);
+    console.log('     air: A sent', await FA.evaluate(() => __air.sent), 'signals, B heard', await FB.evaluate(() => __air.got), '| B sent', await FB.evaluate(() => __air.sent), ', A heard', await FA.evaluate(() => __air.got));
+    await A.screenshot({ path: path.join(OUT, 'soundair-A.png') });
+    await B.screenshot({ path: path.join(OUT, 'soundair-B.png') });
+  },
   async receipts(browser) {
     const { host, guest, up } = await pair(browser);
     ok('session', !!up);

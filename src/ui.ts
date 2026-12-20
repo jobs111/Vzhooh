@@ -2,6 +2,7 @@
 import { app, VERSION } from './app';
 import { adminGrantView, adminQrBlock, adminView, statsView } from './admin';
 import { chatView } from './chat';
+import { hideSound, initModes, setModebar, showSound } from './modes';
 import { ownerCreate, ownerUnlock } from './crypto';
 import { diagView } from './diag';
 import { lang, setLang, t } from './i18n';
@@ -16,9 +17,11 @@ import { DEFAULT_BROKERS } from './wire';
 
 const root = document.getElementById('app')!;
 let cleanup: (() => void)[] = [];
-export function mount(el: HTMLElement, off: (() => void)[] = []) {
+/** Show a screen. Only the main screen passes top = true: it gets the "Network / Sound" mode bar above it. */
+export function mount(el: HTMLElement, off: (() => void)[] = [], top = false) {
   for (const f of cleanup) { try { f(); } catch (e) { console.warn(e); } }
   cleanup = off;
+  setModebar(top);
   document.querySelectorAll('.qrfull, .lightbox, .mact').forEach(e => e.remove());
   root.replaceChildren(el);
 }
@@ -83,6 +86,8 @@ export async function route() {
   const m = /^([a-z]+)(?:=(.*))?$/.exec(location.hash.slice(1)) || [];
   const k = m[1] || '', v = m[2] || '';
   if (k !== 'r') app.active = '';
+  if (k === 'sound') { if (!root.childElementCount) homeView(); showSound(); return; }   // the network screen stays underneath
+  hideSound();
   if (k === 'j' && v) { history.replaceState(null, '', location.pathname + location.search); await joinBy(v); return; }
   if (k === 'p' && v) { history.replaceState(null, '', location.pathname + location.search); pairClaimView(v); return; }
   if (k === 'r') {
@@ -192,7 +197,7 @@ function homeView() {
       lobbyHead, lobbies,
       h('h2', t('chats')), list, pair,
       app.owner && !app.ownerKey ? h('button.link', { onclick: () => go('own') }, t('ownerLogin')) : null,
-      h('p.foot', t('tagline') + ' · v' + VERSION))), off);
+      h('p.foot', t('tagline') + ' · v' + VERSION))), off, true);
   draw();
 }
 
@@ -339,6 +344,7 @@ function settingsView() {
 
 export function initUi() {
   document.title = t('app');
+  initModes(text => toast(text, 4500));
   addEventListener('hashchange', () => void route());
   addEventListener('pointerdown', unlockAudio, { once: true });
   const title = () => {

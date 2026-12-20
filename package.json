@@ -1,14 +1,15 @@
 {
   "name": "vzhooh",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "check": "tsc --noEmit",
     "build": "tsc --noEmit && vite build && node scripts/sw.mjs",
     "preview": "vite preview",
-    "test": "node tests/e2e.cjs"
+    "test": "node tests/e2e.cjs",
+    "sound:update": "node scripts/sound-vendor.mjs"
   },
   "dependencies": {
     "mediabunny": "^1.66.0",

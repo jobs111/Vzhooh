@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en" data-static>
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Sairaj Balaji">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="relay-32.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="relay.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="relay-180.png">
+<title>Undertone · Offline messaging through sound</title>
+<meta name="description" content="Send encrypted texts between nearby phones and laptops using sound. No app install or Bluetooth needed.">
+<meta property="og:title" content="Undertone · Offline messaging through sound">
+<meta property="og:description" content="Send encrypted messages by sound with just a speaker and a microphone. Built by Sairaj Balaji.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://sparkyniner.github.io/undertone/preview.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Undertone by Sairaj Balaji. Two phones exchange a text using sound without internet or Bluetooth.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    color-scheme: light;
+    --bg:#f6f8fc; --s1:white; --s2:#f3f6fb; --s3:#e9eff8; --line:#dfe5ee; --line2:#ccd6e5;
+    --text:#131e35; --dim:#52617a; --faint:#62718a; --blue:#2854e8; --blue2:#1c44c8;
+    --green:#117757; --red:#bc3345; --amber:#9a5906; --violet:var(--blue);
+    --pale:#edf3ff; --r:17px; --pad:24px; --floor:22px;
+    --shadow:0 2px 5px #162a4c05,0 1px 2px #162a4c03;
+  }
+  [hidden] { display:none !important }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent }
+  html { scroll-padding:90px 0 110px; background:var(--bg) }
+  body { margin:0; font:15px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif; color:var(--text); -webkit-font-smoothing:antialiased }
+  a { color:var(--blue); text-decoration:none; cursor:pointer }
+  b,strong { font-weight:620 }
+  p,h1,h2,h3 { margin:0 }
+  h1,.title { font-size:31px; font-weight:710; line-height:1.22; letter-spacing:-.043em }
+  h2,h3 { font-size:18px; font-weight:655; line-height:1.3; letter-spacing:-.025em; display:flex; gap:10px; align-items:center }
+  h3 { font-size:16px }
+  h2 .i,summary>.i { color:#40516c }
+  .row,.between,.page { display:flex; gap:10px; align-items:center }
+  .row { flex-wrap:wrap }
+  .between { justify-content:space-between }
+  .grow { flex:1; min-width:0 }
+  .dim { color:var(--dim) } .faint { color:var(--faint) } .small { font-size:14px } .tiny { font-size:13px }
+  .ok { color:var(--green) } .warn { color:var(--amber) } .bad { color:var(--red) }
+  code,.mono { font:13px/1.5 ui-monospace,'SF Mono',Menlo,monospace; color:var(--dim) }
+  hr { border:0; border-top:1px solid var(--line); margin:16px 0 }
+  svg.i { width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; flex:none }
+  svg.i.sm { width:17px; height:17px }
+
+  /* Buttons, inputs and disclosures */
+  button,input,select,textarea { font:inherit; color:inherit; min-width:0; accent-color:var(--blue) }
+  button { cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px;
+    background:var(--blue); color:white; font-size:14px; font-weight:600; padding:0 17px; border:1px solid transparent; border-radius:10px;
+    transition:background .16s,color .16s,box-shadow .16s,transform .12s; white-space:nowrap; flex:none }
+  button.sm { min-height:38px; padding:0 14px }
+  button.wide { width:100% }
+  button.ghost { background:#fff; color:#253450; border-color:var(--line2); box-shadow:0 1px 2px #11234909 }
+  button.quiet { font-weight:550; color:var(--dim); background:none; padding:0 5px; border:0; min-height:36px }
+  button.danger { color:var(--red); background:#fff; border-color:#efcfd4 }
+  button.guide { gap:6px; color:var(--blue); font-size:13px; padding:0 }
+  button:active:not(:disabled) { transform:scale(.975) }
+  button:disabled { opacity:.5; cursor:default }
+  button:focus-visible,a:focus-visible,summary:focus-visible,[role=button]:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {
+    outline:3px solid #416dff88; outline-offset:3px }
+  input:not([type=checkbox],[type=range]),select,textarea { background:white; border:1px solid var(--line2); border-radius:10px;
+    padding:10px 12px; font-size:16px; min-height:44px; max-width:100% }
+  ::placeholder { color:#72819a; opacity:1 }
+  input[type=text],input[type=password] { flex:1 }
+  input[type=range] { padding:0; margin:0 }
+  textarea { width:100%; display:block; resize:none }
+  .field { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; margin-top:16px; font-size:14px; font-weight:580 }
+  .field select { font-weight:400 }
+  label.check { display:flex; gap:11px; align-items:flex-start; font-size:14px; color:var(--dim); cursor:pointer }
+  label.check input { margin:2px 0 0; flex:none; width:18px; height:18px }
+  details > summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:10px; font-size:17px; font-weight:630; letter-spacing:-.02em }
+  details > summary::-webkit-details-marker { display:none }
+  details > summary::after { content:""; margin:0 5px 4px auto; width:8px; height:8px; border:solid var(--dim); border-width:0 1.7px 1.7px 0; flex:none; transform:rotate(45deg); transition:transform .2s }
+  details[open] > summary::after { transform:translateY(3px) rotate(225deg) }
+
+  /* Navigation */
+  header { position:sticky; top:0; z-index:20; border-bottom:1px solid var(--line); background:#fff; padding-top:env(safe-area-inset-top) }
+  .mast { height:76px; max-width:1260px; margin:auto; padding:0 4%; display:grid; grid-template-columns:1fr auto 1fr; gap:24px; align-items:center }
+  .brand { display:flex; width:fit-content; min-height:44px; align-items:center }
+  .brand img { width:154px; height:auto; display:block }
+  .connection { display:flex; align-items:center; justify-content:end; gap:19px; white-space:nowrap }
+  .status { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--dim); font-weight:510 }
+  .status b { width:8px; height:8px; border-radius:50%; background:#97a4b9 }
+  .status.rx b { background:#12a06b; box-shadow:0 0 0 4px #12a06b18 }
+  .status.rxing b,.status.tx b { background:var(--blue); animation:ping 1s infinite }
+  .status.tx b { background:#ef9717 }
+  @keyframes ping { 0% {box-shadow:0 0 0 0 #2854e84d} 100% {box-shadow:0 0 0 8px #2854e800} }
+  body.on .power { display:none }
+  nav,nav .in { height:100% }
+  nav .in { display:flex; gap:clamp(18px,2.6vw,42px) }
+  nav a { display:flex; align-items:center; justify-content:center; gap:8px; color:var(--dim); font-size:15px; padding:0 5px; font-weight:550; position:relative; transition:color .15s }
+  nav a.on { color:var(--blue); font-weight:625 }
+  nav a.on::after { content:""; position:absolute; bottom:-1px; left:0; right:0; height:3px; border-radius:4px 4px 0 0; background:var(--blue) }
+  nav .dot { position:absolute; top:17px; left:19px; border:2px solid white; min-width:20px; height:20px; padding:0 4px; border-radius:12px; background:var(--blue); color:white; font-size:11px; line-height:16px; text-align:center }
+  nav .dot.g { background:#12a06b; min-width:12px; height:12px; padding:0; top:24px }
+  main { padding:36px 24px calc(40px + env(safe-area-inset-bottom)); max-width:904px; margin:auto }
+  .tab,#mlist { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; animation:fade .18s ease-out }
+  @keyframes fade { from { opacity:0; transform:translateY(3px) } to { opacity:1; transform:none } }
+  .card { background:#fff; border:1px solid var(--line); border-radius:var(--r); padding:var(--pad); box-shadow:var(--shadow) }
+  .card.flat { padding:0; overflow:hidden }
+  .av { width:42px; height:42px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:650; color:white; flex:none; letter-spacing:-.025em; background:var(--blue) }
+  .av.sm { width:30px; height:30px; font-size:12px } .av.lg { width:58px; height:58px; font-size:21px }
+  .av.grp { border-radius:13px }
+  .badge,.pill,.total,.count { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; font-size:12px; font-weight:560; background:var(--s2); color:var(--dim); border-radius:16px; vertical-align:1px }
+  .badge.me,.badge.lock,.pill.here { background:var(--pale); color:var(--blue2) }
+  .badge.tr,.badge.vo,.pill.clear { background:#e3f7ef; color:var(--green) }
+  .badge.mu,.pill.jammed,.alert.red { background:#ffedf0; color:var(--red) }
+  .count { background:var(--blue); color:#fff }
+  .empty { display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; padding:34px var(--pad) 40px; color:var(--dim) }
+  .empty > strong { font-size:18px; color:var(--text); font-weight:655; letter-spacing:-.025em }
+  .empty .small { max-width:380px; text-wrap:balance }
+  .empty > .i,.lockbox > .i { width:50px; height:50px; color:var(--blue); padding:12px; background:var(--pale); border-radius:16px }
+  .illustration { width:145px; height:83px; margin-bottom:5px }
+
+  /* Profile and feed share a single painted landscape */
+  .profile { padding:0; overflow:hidden }
+  .cover,.panorama { position:relative; overflow:hidden; background:#cbdfff }
+  .cover { height:clamp(150px,19vw,191px) }
+  .landscape { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:75% 54% }
+  .identity { position:relative; display:flex; align-items:center; gap:18px; padding:19px 28px 22px }
+  .identityName { min-width:0; flex:1 }
+  #myav { margin-top:-47px; height:92px; width:92px; color:white; border:5px solid white; font-size:30px; box-shadow:0 2px 5px #12378e18 }
+  #myname { font-size:22px; line-height:1.3; font-weight:665; letter-spacing:-.035em; overflow-wrap:anywhere }
+  #copyid { padding:0; min-height:27px; display:flex; gap:7px }
+  #copyid .i { height:15px; width:15px }
+  #nameeditor { padding:0 var(--pad) var(--pad); display:grid; gap:8px }
+  #nameeditor label { font-weight:600; font-size:14px }
+  #nameeditor button { min-height:44px }
+  #nameeditor .row { flex-wrap:nowrap }
+  .contacts { padding-block:16px 0 }
+  .total { font-size:13px; color:var(--dim); font-weight:580; padding:2px 8px }
+  #trustGuide { padding:13px 16px; margin:12px 0; background:var(--s2); border-radius:10px; display:grid; gap:8px }
+  #trustGuide b { color:var(--text) }
+  #people { margin-top:11px; border-top:1px solid var(--line) }
+  #people .empty { padding:24px 0 28px; gap:4px }
+  #people .illustration { height:54px; width:112px; margin-bottom:6px }
+  #people .empty > strong { font-size:16px }
+  .person { display:flex; gap:14px; align-items:start; padding:20px 0; border-top:1px solid var(--line) }
+  .person:first-child { border-top:0 }
+  .person .main { min-width:0; flex:1; overflow-wrap:anywhere }
+  .storage { padding:0 }
+  .storage summary { padding:21px var(--pad); }
+  .storage summary>.i { align-self:start; margin-top:2px }
+  .storage summary strong { font-size:18px; font-weight:655 }
+  #usage { display:block; font-weight:400; letter-spacing:0; margin-top:2px }
+  .manage { font-size:14px; font-weight:550; color:var(--dim); letter-spacing:0 }
+  .storageActions { margin:0 var(--pad) }
+  .storageActions .between { border-top:1px solid var(--line); padding:19px 0 }
+
+  /* Feed */
+  .panorama { border-radius:var(--r); min-height:177px; display:flex; align-items:center; isolation:isolate }
+  .panorama .landscape { z-index:-2 }
+  .panorama::after { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(95deg,#e4f0ff 0%,#e4f0ffed 20%,#e4f0ffb8 34%,#e4f0ff00 60%) }
+  .intro { padding:26px 32px; max-width:390px }
+  .intro p { max-width:272px; font-size:16px; color:#344b6b; margin-top:9px; line-height:1.45 }
+  .compose { padding:20px var(--pad) 15px }
+  .compose:focus-within,.composer:focus-within { border-color:#96aff8; box-shadow:0 0 0 3px #2c5be810 }
+  .write { display:flex; align-items:start; gap:14px }
+  #composeAvatar { display:flex }
+  #replying { margin:0 0 10px 56px }
+  .write textarea,.composer textarea { border:none; padding:8px 0; background:none; outline:0 }
+  .write textarea { font-size:17px; min-height:56px }
+  .cbar { display:flex; align-items:center; gap:10px; margin-top:12px; padding-top:13px; border-top:1px solid var(--line) }
+  .expire { position:relative; display:flex; align-items:center; color:var(--dim); font-size:14px; font-weight:510 }
+  #ttl { border:none; min-height:36px; padding:2px 18px 2px 25px; font-size:inherit; background:none; cursor:pointer; appearance:none; -webkit-appearance:none }
+  .expire .i { position:absolute; pointer-events:none }
+  .expire .i:last-child { right:0 }
+  #count { flex:1; text-align:right }
+  #post { margin-left:auto; padding:0 18px }
+  #post:disabled { opacity:1; background:#dfe8fc; color:#526a9d }
+  .feedbar { display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px solid #dbe2ef; margin:0 2px }
+  .seg { display:flex; gap:25px }
+  .seg a { position:relative; padding:6px 0 15px; font-size:15px; font-weight:560; color:var(--dim); white-space:nowrap }
+  .seg a.on { color:var(--blue) }
+  .seg a.on::after { content:''; position:absolute; bottom:-1px; left:0; right:0; height:3px; background:var(--blue); border-radius:2px }
+  #explain { margin-bottom:9px; color:var(--dim) }
+  #feedhead:empty,#alerts:empty,#progress:empty,#speed:empty { display:none }
+  #feed:has(>.empty) { background:none; border:0; box-shadow:none }
+  .post { display:flex; gap:14px; padding:var(--pad); border-top:1px solid var(--line); scroll-margin-top:90px }
+  .post:first-child { border-top:0 }
+  .post .main { flex:1; min-width:0 }
+  .post .who { display:flex; align-items:center; gap:7px; flex-wrap:wrap; overflow-wrap:anywhere }
+  .post .who a.n { color:var(--text); font-weight:650 }
+  .post .body { white-space:pre-wrap; overflow-wrap:anywhere; margin:5px 0; font-size:16px }
+  .post .acts { display:flex; flex-wrap:wrap; gap:0 18px; font-size:13px }
+  .acts a { display:flex; align-items:center; gap:5px; color:var(--dim); padding:7px 0; font-weight:500 }
+  .post .kids { margin-top:8px; border-left:2px solid var(--line); padding-left:12px }
+  .kids .post { padding:8px 0 0; border:0 }
+  .post.gone { color:var(--faint); font-size:14px; padding:12px var(--pad) }
+  .post.flash { background:var(--pale); transition:background .4s }
+  .page { overflow-wrap:anywhere }
+  .whenOn,body.on .whenOff { display:none }
+  body.on .whenOn { display:inline }
+  #myav>.i { width:48%; height:48%; stroke-width:1.55 }
+  /* Conversations */
+  .messageHeader,.messageActions,.lockHint,.musicLink,.thread-head,.convo { display:flex; align-items:center; gap:12px }
+  .messageHeader { justify-content:space-between }
+  .messageActions { gap:9px }
+  .lockHint { margin-top:6px; font-size:13px; font-weight:510; gap:5px; color:var(--dim) }
+  .lockHint svg.i { width:15px; height:15px }
+  .musicLink { color:var(--text); gap:14px; padding-block:19px; transition:background .2s }
+  .musicLink strong { font-size:16px; letter-spacing:-.02em }
+  .musicLink>.i { color:var(--dim) }
+  .musicIcon { display:grid; place-items:center; background:var(--pale); color:var(--blue); height:44px; width:44px; border-radius:13px; flex:none }
+  .musicIcon .i { stroke-width:2 }
+  .security { padding-block:20px 0 }
+  .pass { margin:16px 0 20px }
+  .pass .row { flex:none }
+  .security details { border-top:1px solid var(--line) }
+  .security summary { font-size:14px; letter-spacing:0; font-weight:550; color:var(--dim); padding:16px 0 }
+  .securityBody { display:grid; gap:12px; padding-bottom:20px }
+  .securityBody b { color:var(--text) }
+  .convo { padding:18px var(--pad); border-top:1px solid var(--line); cursor:pointer }
+  .convo:focus-visible { outline-offset:-4px }
+  .convo:first-child { border:0 }
+  .convo .main { flex:1; min-width:0 }
+  .convo .nm { font-weight:640; font-size:16px; overflow-wrap:anywhere }
+  .convo .pv { font-size:14px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .convo .between>.tiny { white-space:nowrap }
+  .thread-head { padding:0 0 14px; border-bottom:1px solid var(--line); position:sticky; top:76px; background:var(--bg); z-index:2 }
+  #mhead,#mdetails,.pick,.found { overflow-wrap:anywhere }
+  .bubbles { display:flex; flex-direction:column; justify-content:flex-end; gap:8px; padding:4px 0; min-height:calc(100dvh - 400px) }
+  .bub { max-width:82%; width:fit-content; padding:11px 15px; border-radius:18px; white-space:pre-wrap; overflow-wrap:anywhere; font-size:16px }
+  .bub.in { align-self:start; background:white; border:1px solid var(--line); border-bottom-left-radius:5px }
+  .bub.out { align-self:end; background:var(--blue); color:white; border-bottom-right-radius:5px }
+  .bub .meta { font-size:12px; opacity:.85; margin-top:4px }
+  .bub .from { font-size:13px; font-weight:600; color:var(--blue); margin-bottom:2px }
+  .day { align-self:center; font-size:12px; color:var(--dim); margin:8px 0 2px }
+  .composer { position:sticky; bottom:var(--floor); display:grid; gap:6px; background:white; border:1px solid var(--line); border-radius:var(--r); padding:11px 11px 10px 17px; box-shadow:0 3px 18px #15264a09 }
+  .composer .r { display:flex; gap:8px; align-items:end }
+  .composer textarea { min-height:22px; max-height:140px }
+  .send { width:42px; min-height:42px; padding:0; border-radius:50% }
+  select.chip { padding:3px 6px; font-size:13px; border:none; min-height:30px; color:var(--dim); background:var(--s2) }
+  .lockbox { width:100%; max-width:520px; margin:15px auto; display:grid; gap:15px; text-align:center }
+  .lockbox .i { margin:auto }
+  .digits { font:700 32px ui-monospace,'SF Mono',Menlo,monospace; letter-spacing:.1em; text-align:center; padding:6px 0 }
+  .scrim { position:fixed; inset:0; z-index:40; background:#10204164; display:none; align-items:center; justify-content:center; animation:fade .15s }
+  .scrim.open { display:flex }
+  body:has(.scrim.open) { overflow:hidden }
+  .sheet { width:100%; max-width:500px; background:white; border-radius:21px; padding:28px; display:grid; grid-template-columns:minmax(0,1fr); gap:16px; max-height:90vh; overflow:auto; overscroll-behavior:contain; outline:0; box-shadow:0 20px 90px #15264a28 }
+  .sheet .grab { display:none }
+  .sheet h2 { font-size:21px }
+  .steps { display:grid; gap:12px; margin:0; padding:0; list-style:none; counter-reset:s }
+  .steps li { display:flex; gap:10px; font-size:14px; color:var(--dim) }
+  .steps li::before { counter-increment:s; content:counter(s); flex:none; width:22px; height:22px; border-radius:50%; background:var(--pale); color:var(--blue); font-size:12px; font-weight:700; display:grid; place-items:center }
+  .pairSearch { display:grid; gap:5px; text-align:center; background:var(--s2); padding:14px 18px 19px; border-radius:15px; text-wrap:balance }
+  .pairSearch strong { font-size:17px; letter-spacing:-.02em }
+  .pairSearch .small { min-height:2.9em }
+  .radar { width:90px; height:90px; margin:4px auto; position:relative }
+  .radar span { position:absolute; inset:0; border-radius:50%; border:2px solid var(--blue); opacity:0; animation:wave 2.4s infinite }
+  .radar span:nth-child(2) { animation-delay:.8s } .radar span:nth-child(3) { animation-delay:1.6s }
+  .radar b { position:absolute; inset:33px; border-radius:50%; background:var(--blue) }
+  @keyframes wave { 0% {transform:scale(.3);opacity:.9} 100% {transform:scale(1);opacity:0} }
+  .found [data-no] { min-width:48px }
+  .found { background:var(--s2); border:1px solid var(--line); border-radius:14px; padding:14px; display:grid; gap:10px }
+  .pick { display:flex; gap:10px; align-items:center; padding:9px 0; border-top:1px solid var(--line) }
+
+  /* Pairing milestones and local audio playback */
+  .pairProgress,.transfer { --rail:#e1e9fb; --fill:var(--blue); display:grid; gap:7px; color:var(--dim); white-space:normal }
+  .meterLabel { display:flex; justify-content:space-between; gap:8px; font-size:13px; line-height:1.35; font-weight:560 }
+  .meterLabel span:last-child { flex:none; font-variant-numeric:tabular-nums }
+  .meterRail { height:6px; border-radius:8px; position:relative; overflow:hidden; background:var(--rail) }
+  .meterRail i { display:block; height:100%; background:var(--fill); border-radius:inherit; transition:width .15s linear }
+  .pairProgress .meterRail { height:7px }
+  .pairProgress .meterRail::after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 3px),white calc(25% - 3px) 25%) }
+  .pairProgress:not(.finished) .meterRail i { background:linear-gradient(100deg,var(--fill) 35%,#7dafff 50%,var(--fill) 65%) 100% 0/250% 100%; animation:pairPulse 1.9s linear infinite }
+  .pairProgress.finished,.post .transfer.finished { --fill:var(--green); color:var(--green) }
+  .transfer { max-width:330px; margin-top:9px; gap:5px }
+  .transfer .meterLabel { font-size:12px }
+  .transfer .meterRail { height:5px }
+  .bub.out:has(.transfer:not([hidden])) { min-width:min(82%,255px) }
+  .bub.out .transfer { --rail:#ffffff47; --fill:white; color:white }
+  .bub.out .transfer.finished { --fill:#a0f4d4 }
+  .transfer.waiting .meterRail i { width:34%; animation:sendingWait 1.45s ease-in-out infinite alternate }
+  @keyframes sendingWait { from { transform:translateX(0) } to { transform:translateX(194%) } }
+  @keyframes pairPulse { to { background-position:0 0 } }
+  @media (prefers-reduced-motion:reduce) {
+    .meterRail i,.transfer.waiting .meterRail i,.pairProgress:not(.finished) .meterRail i,.radar span { animation:none; transition:none }
+  }
+
+  /* Nearby */
+  .orbcard { display:flex; align-items:center; gap:36px; min-height:200px; padding:27px 50px; position:relative; overflow:hidden;
+    background:linear-gradient(105deg,#dfebff,#f0f6ff 55%,#fff); border-color:#d8e5fb }
+  .orb { width:146px; height:146px; flex:none; position:relative; display:grid; place-items:center; color:var(--blue) }
+  .orb .core { width:62px; height:62px; background:currentColor; border-radius:50%; display:grid; place-items:center; box-shadow:0 6px 18px #244de72e; z-index:1 }
+  .core .i { width:35px; height:35px; color:white }
+  .orb span,.orb::before,.orb::after { position:absolute; border-radius:50%; border:1.4px solid currentColor; opacity:.24; inset:19% }
+  .orb span:nth-child(2) { inset:9%; opacity:.16 }
+  .orb span:nth-child(3) { inset:-2%; opacity:.12 }
+  .orb::before,.orb::after { content:''; inset:-15%; opacity:.08 }
+  .orb::after { inset:-31%; opacity:.05 }
+  .orb.rx { color:var(--green) }
+  .orb.tx { color:#c47911 }
+  body.on .orb span { inset:-21%; animation:wave 3s infinite }
+  body.on .orb span:nth-child(2) { animation-delay:-1s }
+  body.on .orb span:nth-child(3) { animation-delay:-2s }
+  .tuning { position:relative; min-width:0; overflow-wrap:anywhere }
+  #activity { font-size:21px; font-weight:670; letter-spacing:-.025em }
+  #nearcount { margin-top:2px }
+  #beacon { margin-top:16px }
+  #alerts { display:grid; gap:10px }
+  .progress,.mic,.meter,.bigmeter { height:6px; border-radius:5px; overflow:hidden; background:var(--s3) }
+  .progress { margin:8px 0 }
+  .progress i,.meter i,.bigmeter i,#meter { display:block; width:0; height:100%; background:var(--blue); transition:width .2s }
+  #progress { margin-top:9px }
+  .sound { padding-block:20px }
+  .sound .musicLink { border-bottom:1px solid var(--line) }
+  .sound .musicLink strong,.toneControl strong,.links .main div:first-child { font-size:15px; font-weight:620; letter-spacing:-.01em }
+  .toneControl { margin-top:17px }
+  .toneControl label.check { align-items:center; color:var(--text) }
+  .toneControl input[type=checkbox] { appearance:none; -webkit-appearance:none; margin:0; width:39px; height:24px; border-radius:22px; background:#b7c2d4; padding:3px; cursor:pointer; transition:background .2s }
+  .toneControl input::before { content:''; display:block; width:18px; height:18px; border-radius:50%; background:white; box-shadow:0 1px 4px #0e183630; transition:transform .2s }
+  .toneControl input:checked { background:var(--blue) }
+  .toneControl input:checked::before { transform:translateX(15px) }
+  .toneControl input:disabled { opacity:.65 }
+  #ringHelp { margin:5px 0 0 50px; max-width:550px }
+  #bands { margin-top:16px }
+  .band { display:grid; grid-template-columns:1fr auto; gap:8px 12px; padding:10px 0 }
+  .band .nm { font-weight:600; display:flex; gap:4px 9px; align-items:baseline; flex-wrap:wrap }
+  .band .nm span { font-weight:450; font-variant-numeric:tabular-nums }
+  .band .meter { grid-column:1/-1 }
+  .pill.noisy,.alert { background:#fff4dd; color:var(--amber) }
+  .alert { display:flex; gap:11px; align-items:start; border-radius:var(--r); padding:14px 16px; font-size:14px }
+  .alert .i { margin-top:2px }
+  .finder { display:grid; gap:8px; justify-items:center; text-align:center }
+  .db { font:700 44px ui-monospace,monospace }
+  .bigmeter { width:100%; height:12px }
+  .bigmeter i { background:linear-gradient(90deg,var(--green),var(--amber),var(--red)) }
+  .links a { display:flex; gap:12px; align-items:center; color:var(--text) }
+  .links a .main { flex:1 }
+  .links .main div:last-child { font-size:14px; color:var(--dim) }
+  #log { font:12px/1.6 ui-monospace,monospace; max-height:320px; overflow:auto; margin-top:10px; background:var(--s2); border-radius:10px; padding:12px; overflow-wrap:anywhere }
+  .l.tx { color:var(--amber) } .l.rx { color:var(--blue2) } .l.ok { color:var(--green) } .l.err { color:var(--red) } .l.info { color:var(--dim) }
+  .toast { pointer-events:none; position:fixed; left:50%; bottom:var(--floor); transform:translateX(-50%); z-index:50; background:#15213b; color:white; padding:12px 19px; border-radius:12px; font-size:14px; box-shadow:0 5px 20px #13234518; display:none; width:max-content; max-width:90vw }
+  .toast.show { display:block }
+  body:has(.composer,.scrim.open) .toast { bottom:auto; top:calc(86px + env(safe-area-inset-top)) }
+  .composer #mexp { max-width:50%; flex:none }
+  #mcost { overflow-wrap:anywhere }
+  #guide strong { color:var(--text) }
+  @media(max-width:859px) {
+    body:has(.composer,.scrim.open) .toast { top:calc(72px + env(safe-area-inset-top)) }
+  }
+  @media(max-width:859px) {
+    .thread-head { top:calc(64px + env(safe-area-inset-top)) }
+  }
+  @media(max-width:600px) {
+    .messageHeader { display:grid; grid-template-columns:minmax(0,1fr); gap:17px }
+    .messageHeader>div:first-child { display:flex; gap:7px; justify-content:space-between; align-items:center }
+    .messageActions button { flex:1; padding-inline:6px }
+    .lockHint { font-size:12px; margin:0 }
+    .musicLink { gap:10px; padding-block:15px }
+    .musicLink strong { font-size:15px }
+    .musicIcon { border-radius:11px; width:40px; height:40px }
+    .security { padding-top:16px }
+    .pass { align-items:start; flex-wrap:wrap; margin:12px 0 16px }
+    .security summary { padding-block:14px }
+    .thread-head { top:calc(60px + env(safe-area-inset-top)); padding-block:8px; gap:6px }
+    .scrim { align-items:end }
+    .sheet { max-width:100%; border-radius:22px 22px 0 0; padding:9px 18px calc(22px + env(safe-area-inset-bottom)); gap:13px }
+    .sheet .grab { display:block; width:35px; height:4px; border-radius:4px; background:var(--line2); margin:auto }
+    .orbcard { gap:16px; padding:20px 16px; min-height:168px }
+    .orb { width:90px; height:90px }
+    .orb .core { width:42px; height:42px }
+    .core .i { width:25px; height:25px }
+    #activity { font-size:18px; line-height:1.25 }
+    #beacon { margin-top:11px }
+    .sound { padding-block:16px }
+    .toneControl { margin-top:12px }
+    #ringHelp { margin:9px 0 0 }
+    .links .main div:last-child { font-size:13px }
+  }
+  @media(max-width:374px) {
+    .messageHeader>div:first-child { display:block }
+    .orbcard { gap:13px; padding:16px 12px }
+    .orb { width:76px; height:76px }
+    .toneControl label.check { gap:6px }
+    .toneControl strong { font-size:14px }
+    #previewRing { padding-inline:9px }
+  }
+  @media (hover:hover) {
+    button:hover:enabled { background:var(--blue2) }
+    button.ghost:hover:enabled,.convo:hover,.musicLink:hover { background:var(--s2) }
+    button.quiet:hover:enabled,nav a:hover,.acts a:hover,summary:hover,.seg a:hover { color:var(--blue); background:transparent }
+    button.danger:hover:enabled { background:#fff2f4 }
+    .links a:hover { color:var(--blue) }
+  }
+  @media(min-width:860px) and (max-width:980px) {
+    .mast { padding-inline:22px; gap:15px }
+    nav .in { gap:16px }
+    .connection { gap:13px }
+  }
+  @media(max-width:859px) {
+    :root { --floor:calc(84px + env(safe-area-inset-bottom)) }
+    .mast { height:64px; padding-inline:22px; display:flex; justify-content:space-between; gap:0 }
+    main { max-width:716px; padding:24px 20px calc(var(--floor) + 12px) }
+    nav { position:fixed; inset:auto 0 0; height:auto; background:white; border-top:1px solid var(--line); padding:6px 0 calc(6px + env(safe-area-inset-bottom)) }
+    nav .in { max-width:610px; margin:auto; gap:0 }
+    nav a { flex:1; flex-direction:column; gap:3px; min-height:55px; padding:3px; font-size:12px }
+    nav a.on::after { display:none }
+    nav a .i { width:23px; height:23px }
+    nav .dot,nav .dot.g { top:0; left:calc(50% + 5px) }
+    nav .dot.g { top:6px }
+    h1,.title {font-size:28px}
+    .tab,#mlist { gap:16px }
+    .cover { height:156px }
+    .panorama { min-height:162px }
+  }
+  @media(max-width:600px) {
+    :root { --pad:16px; --r:15px }
+    .mast { height:60px; padding:0 16px }
+    .brand img { width:clamp(120px,38vw,138px) }
+    .connection { gap:12px }
+    .status { font-size:12px; gap:6px }
+    .status b { width:6px; height:6px }
+    .power.sm { min-height:35px; font-size:13px; gap:5px; padding:0 11px }
+    main { padding:21px 15px calc(var(--floor) + 6px) }
+    .tab,#mlist { gap:14px }
+    h1,.title { font-size:26px; margin:0 1px 3px }
+    h2,h3,.storage summary strong { font-size:16px }
+    h2 { gap:8px }
+    .small { font-size:13.5px }
+    .tiny { font-size:12px }
+    .cover { height:132px }
+    .cover .landscape { object-position:84% 50% }
+    #myav { width:76px; height:76px; margin-top:-59px; border-width:4px; font-size:24px }
+    .identity { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; padding:14px 17px 16px }
+    .identityName { grid-area:2/1/3/-1 }
+    #myname { font-size:21px }
+    #editname { grid-area:1/2; font-size:13px; min-height:36px }
+    #nameeditor .row { gap:5px }
+    #nameeditor button { padding-inline:9px }
+    #people .empty { padding:20px 0 23px }
+    #people .empty .small { max-width:255px }
+    #people { margin-top:9px }
+    #trustGuide { padding:12px }
+    .contacts { padding-top:11px }
+    .storage summary { padding:17px var(--pad); gap:9px }
+    .storage summary>.i { width:20px }
+    .manage { display:none }
+    .storageActions .between { flex-wrap:wrap }
+    .panorama { min-height:151px }
+    .intro { width:66%; padding:19px; max-width:300px }
+    .intro p { font-size:14px; margin-top:7px; max-width:210px }
+    .panorama::after { background:linear-gradient(95deg,#e3efff 0%,#e3effff5 28%,#e3efffbd 46%,#e3efff00 72%) }
+    .panorama .landscape { object-position:79% 50% }
+    .compose { padding:15px 16px 11px }
+    .write { gap:10px }
+    .write textarea { font-size:16px; padding:6px 0 }
+    .av { width:36px; height:36px; font-size:13px }
+    .cbar { margin-top:6px; padding-top:10px; gap:6px }
+    #count { font-size:11px; line-height:1.4; text-align:center }
+    #post { padding-inline:13px; gap:6px }
+    .expire { font-size:13px }
+    .seg { gap:19px }
+    .seg a { padding:7px 0 12px; font-size:14px }
+    #explain { margin-bottom:4px; font-size:12px; gap:5px }
+    .post { gap:10px }
+    .post .acts { gap:0 14px }
+    .post .acts .i { display:none }
+    .post .kids { margin-left:-18px; padding-left:10px }
+    .kids .kids { margin-left:0; padding-left:6px }
+    .kids .kids .kids { border:none; padding-left:0 }
+    .empty { padding:26px 12px 30px }
+    .empty .small { max-width:280px }
+    .empty > strong { font-size:17px }
+    .toast { font-size:13px }
+  }
+  @media(max-width:374px) {
+    .mast { padding-inline:12px }
+    .connection { gap:7px }
+    .intro { padding:15px }
+    #explain span { display:none }
+    #explain { width:34px }
+    .seg { gap:13px }
+    main { padding-inline:10px }
+    .person { gap:9px }
+    .manage { display:none }
+    .identity { padding-inline:14px }
+    .storage summary>.i { display:none }
+    .small { font-size:13px }
+    .row { gap:7px }
+    button,button.sm { padding-inline:10px; font-size:13px }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    *,*::before,*::after { animation:none !important; scroll-behavior:auto !important; transition:none !important }
+  }
+</style>
+<link rel="stylesheet" href="creator.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-feed" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M8 9h8m-8 5h5"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M20.8 11.4a8.8 8.8 0 0 1-12.4 8L3 21l1.5-5.1a8.8 8.8 0 1 1 16.3-4.5Z"/></symbol>
+  <symbol id="i-near" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 16.2a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-you" viewBox="0 0 24 24"><circle cx="12" cy="7.6" r="4"/><path d="M4.5 20.8a7.8 7.1 0 0 1 15 0"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="m4 11 16-7-7 16-2-7-7-2Zm7 2 9-9"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 4 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3.4a2.5 2.5 0 0 1 3.6 3.5L8 19.5 3 21l1.4-5ZM14 6.5l3.5 3.6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M15 6V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.1"/></symbol>
+  <symbol id="i-storage" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3.2"/><path d="M4 5.5v13a8 3.2 0 0 0 16 0v-13M4 12a8 3.2 0 0 0 16 0"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h8m5 0h3M4 17h3m5 0h8"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17.5V5l11-2v12.5M9 9l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M10 6 3 12l7 6v-4c6 0 8 1 11 5-1-7-4-9-11-9z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V5c5-5 9 4 15-1v10c-5 5-10-4-15 1"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 14 4-4m-3-3 2-2a4.4 4.4 0 1 1 6 6l-2 2M7 11l-2 2a4.4 4.4 0 1 0 6 6l2-2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18m-5 0-1-3H9L8 6m-3 0 1 13c0 1 .8 2 2 2h8c1.2 0 2-1 2-2l1-13M10 10v7m4-7v7"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="15" cy="9" r="6"/><path d="m11 13-8 8v-4l6-6M17 7h.1"/></symbol>
+  <symbol id="art-people" viewBox="0 0 114 54">
+    <g fill="#e1ebff" stroke="#fefeff" stroke-width="2">
+      <circle cx="24" cy="29" r="20"/><circle cx="89" cy="29" r="20"/>
+    </g>
+    <g fill="#8eb3f4">
+      <circle cx="24" cy="25" r="6"/><path d="M11 42q13-20 26 0a18 18 0 0 1-26 0"/>
+      <circle cx="89" cy="25" r="6"/><path d="M76 42q13-20 26 0a18 18 0 0 1-26 0"/>
+    </g>
+    <circle cx="57" cy="27" r="25" stroke="#fff" stroke-width="3" fill="#bbd4ff"/>
+    <circle cx="57" cy="21" r="8" fill="#4b7de3"/>
+    <path d="M40 43q17-26 34 0a23 23 0 0 1-34 0" fill="#4b7de3"/>
+  </symbol>
+  <symbol id="art-posts" viewBox="0 0 144 84">
+    <g fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke="#88b2fc" d="M20 15v10m-5-5h10m95 35v10m-5-5h10m-8-46v5m-2.5-2.5h5M16 48l7 2m98-17 7-3"/>
+      <g transform="rotate(-10 65 38)" stroke="#a2c3ff"><rect x="35" y="9" width="64" height="52" rx="9" fill="#dfebff"/><path d="M46 22h29M46 33h40"/></g>
+      <g transform="rotate(7 75 50)" stroke="#6893f6">
+        <rect x="46" y="21" width="64" height="53" rx="9" fill="#fff"/>
+        <circle cx="60" cy="36" r="5" fill="#a3c3ff" stroke="none"/><path d="M72 36h20M56 50h42m-42 9h28" stroke-width="3" stroke="#c2d6ff"/>
+      </g>
+    </g>
+  </symbol>
+  <symbol id="art-messages" viewBox="0 0 144 84">
+    <path d="M20 17v10m-5-5h10m93 32v10m-5-5h10m-8-46v6m-3-3h6M14 52l6-2" stroke="#87b2fd" fill="none" stroke-width="2" stroke-linecap="round"/>
+    <path d="M85 14a27 23 0 1 0 12 42l12 4-3-11a27 23 0 0 0-21-35Z" fill="#ccdeff" stroke="#a2c3ff" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M58 26a29 23 0 1 1-12 44l-13 5 4-11a29 23 0 0 1 21-38Z" fill="#5684f5"/>
+    <g fill="#fff"><circle cx="46" cy="50" r="3"/><circle cx="58" cy="50" r="3"/><circle cx="70" cy="50" r="3"/></g>
+  </symbol>
+</svg>
+
+<header>
+  <div class="mast">
+    <div class="creator">
+      <a class="brand" href="#feed" aria-label="Undertone feed"><img src="relay-wordmark.svg" width="820" height="146" alt="Undertone"></a>
+      <a class="byline" href="https://www.linkedin.com/in/sairaj-balaji-7295b2246/" target="_blank" rel="author noopener noreferrer" aria-label="Built by Sairaj Balaji · LinkedIn (opens in a new tab)">
+        <span>Built by <strong>Sairaj Balaji</strong></span>
+        <span class="linkedin" aria-hidden="true"><b>in</b><span>LinkedIn</span></span>
+      </a>
+    </div>
+    <nav aria-label="Main"><div class="in">
+  <a tabindex="0" role="button" data-tab="feed" class="on"><svg class="i"><use href="#i-feed"/></svg>Feed<span id="unread" class="dot" style="display:none"></span></a>
+  <a tabindex="0" role="button" data-tab="messages"><svg class="i"><use href="#i-msg"/></svg>Messages<span id="punread" class="dot v" style="display:none"></span></a>
+  <a tabindex="0" role="button" data-tab="nearby"><svg class="i"><use href="#i-near"/></svg>Nearby<span id="neardot" class="dot g" style="display:none"></span></a>
+  <a tabindex="0" role="button" data-tab="you"><svg class="i"><use href="#i-you"/></svg>You</a>
+</div></nav>
+    <div class="connection">
+      <span id="state" class="status"><b></b><span id="statetext">Mic off</span></span>
+      <button id="start" class="power sm"><svg class="i sm" aria-hidden="true"><use href="#i-power"/></svg>Turn on</button>
+    </div>
+  </div>
+  <div id="micProblem" class="alert red" hidden>
+    <span id="micHelp" class="grow" role="alert"></span>
+    <button id="micDismiss" class="quiet sm">Dismiss</button>
+  </div>
+</header>
+
+<main>
+  <!-- ================= Feed ================= -->
+  <div class="tab" id="tab-feed">
+    <div class="panorama">
+      <canvas class="landscape" aria-hidden="true" width="2000" height="490"></canvas>
+      <div class="intro">
+        <h1>Local feed</h1>
+        <p>Public posts travel between nearby phones by sound.</p>
+      </div>
+    </div>
+    <div class="card compose">
+      <div id="replying" class="small dim" style="display:none"></div>
+      <div class="write">
+        <span id="composeAvatar" aria-hidden="true"></span>
+        <textarea id="compose" rows="2" aria-label="Write a public post" placeholder="What’s happening nearby?"></textarea>
+      </div>
+      <div class="cbar">
+        <label class="expire" title="How long phones keep your post">
+          <svg class="i sm" aria-hidden="true"><use href="#i-clock"/></svg>
+          <select id="ttl" aria-label="How long to keep your post">
+            <option value="0">No expiry</option><option value="1">1 hour</option><option value="24">1 day</option><option value="168">1 week</option>
+          </select><svg class="i sm" aria-hidden="true"><use href="#i-down"/></svg>
+        </label>
+        <span id="count" class="tiny faint"></span>
+        <button id="post" class="sm"><span id="postVerb">Post</span><svg class="i sm" aria-hidden="true"><use href="#i-send"/></svg></button>
+      </div>
+    </div>
+    <div class="feedbar">
+      <div class="seg" id="feedseg">
+        <a role="button" tabindex="0" data-known="0" class="on">Everyone</a>
+        <a role="button" tabindex="0" data-known="1">People I know</a>
+      </div>
+      <button class="quiet guide" id="explain" aria-label="How the feed works" aria-expanded="false" aria-controls="guide"><svg class="i sm" aria-hidden="true"><use href="#i-info"/></svg><span>How it works</span></button>
+    </div>
+    <div id="guide" class="card small dim" hidden>
+      <strong>Public posts travel from phone to phone.</strong> Turn on Undertone and allow microphone access on both phones. Leave the app open to exchange posts by sound, even without Wi-Fi or mobile data. Posts are signed with your device key. Other phones can read and pass them on. You can write while the mic is off.
+    </div>
+    <div id="feedhead"></div>
+    <div class="card flat" id="feed"></div>
+  </div>
+
+  <!-- ================= Messages ================= -->
+  <div class="tab" id="tab-messages" style="display:none"></div>
+
+  <!-- ================= Nearby ================= -->
+  <div class="tab" id="tab-nearby" style="display:none">
+    <h1>Nearby</h1>
+    <div class="card orbcard">
+      <div class="orb" id="orb" aria-hidden="true"><span></span><span></span><span></span><div class="core"><svg class="i " aria-hidden="true"><use href="#i-near"/></svg></div></div>
+      <div class="tuning">
+        <div id="activity">Microphone off</div>
+        <div id="nearcount" class="dim small"></div>
+      <div class="progress" id="progbar" style="display:none"><i></i></div>
+      <div id="progress" class="small dim"></div>
+        <button id="beacon" class="sm">Find phones</button>
+      </div>
+    </div>
+    <div id="alerts"></div>
+    <div class="card sound">
+      <h2><svg class="i " aria-hidden="true"><use href="#i-wave"/></svg>Sound</h2>
+      <a class="musicLink" href="music.html"><span class="musicIcon"><svg class="i " aria-hidden="true"><use href="#i-music"/></svg></span><div class="grow"><strong>Music messages</strong><div class="small dim">Send or receive a message in a song</div></div><svg class="i sm" aria-hidden="true"><use href="#i-chev"/></svg></a>
+      <div class="toneControl">
+        <div class="between">
+          <label class="check" for="ringtone"><input type="checkbox" id="ringtone" aria-describedby="ringHelp"><strong>Ringtone mode</strong></label>
+          <button class="ghost sm" type="button" id="previewRing" aria-label="Preview ringtone">Preview</button>
+        </div>
+        <div class="small dim" id="ringHelp">Use an audible melody instead of ultrasound on both phones. Discovery also plays the tune. Range may vary.</div>
+      </div>
+      </div>
+    <div class="card levels"><h2>Frequency bands</h2><div id="bands"></div>
+      <div id="speed" class="small dim" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:12px"><button id="findbtn" class="ghost sm">Find a noise source</button></div>
+      <div id="finder" class="finder" style="display:none; margin-top:12px">
+        <div class="dim small">Loudest band right now. Walk around slowly: the number rises as you get closer. A jammer is usually a small speaker.</div>
+        <div class="db" id="finddb">—</div>
+        <div class="bigmeter"><i id="findbar"></i></div>
+        <div class="tiny faint" id="findmax"></div>
+      </div>
+    </div>
+    <div class="card links">
+      <a href="range.html"><svg class="i"><use href="#i-ruler"/></svg><div class="main"><div>Measure the range</div><div>Test signal delivery at different distances</div></div><svg class="i sm faint"><use href="#i-chev"/></svg></a>
+    </div>
+    <div class="card">
+      <details>
+        <summary><svg class="i " aria-hidden="true"><use href="#i-sliders"/></svg>Settings and air log</summary>
+        <div id="radioSettings">
+        <label class="field">Speed
+          <select id="protocol">
+            <option value="AUTO">Automatic · chirps and single tones</option>
+            <option value="CHIRP7">Room — 4 B/s, works while phones move</option>
+            <option value="CHIRP6">Quick — 7 B/s, works while phones move</option>
+            <option value="CHIRP8">Steady — 2.5 B/s, phones must lie still</option>
+            <option value="CHIRP9">Far — 1.5 B/s, longest reach, phones must lie still</option>
+            <option value="FAST">Near — 12 B/s, about a metre</option>
+            <option value="SILENT">Old silent — 7 B/s, short reach</option>
+            <option value="TURBO">Turbo — 24 B/s, close; may hiss on some speakers</option>
+            <option value="W16">Wave 16 — about 40 B/s, close; may hiss</option>
+            <option value="W32">Wave 32 — about 70 B/s, very close; may hiss</option>
+            <option value="W64">Wave 64 — about 105 B/s, side by side; may hiss</option>
+            <option value="ULTRASOUND">Ultrasound · ggwave + bursts</option>
+          </select></label>
+        <label class="field" id="reachField" style="display:none">Ultrasound range
+          <select id="reach">
+            <option value="0">Adaptive · 1, 2 or 4 copies</option>
+            <option value="1">Single copy · shortest</option>
+            <option value="2">Long · 2 copies</option>
+            <option value="4">Maximum · 4 copies</option>
+          </select></label>
+        <div id="burstField" style="display:none">
+          <label class="field">Data bursts
+            <select id="bursts" aria-describedby="burstNote">
+              <option value="auto">Adaptive · C32, C64 and C96</option>
+              <option value="32">C32 only · extra margin</option>
+              <option value="off">Off · ggwave only</option>
+            </select>
+          </label>
+          <div class="small dim" id="burstNote" style="margin-top:6px"></div>
+        </div>
+        <label class="field">Band
+          <select id="band">
+            <option value="GG" disabled hidden>ggwave · 15–19.5 kHz (fixed)</option>
+            <option value="AUTO">Automatic: moves away from jamming (recommended)</option>
+            <option value="LOW">Strong — 17.1–18.6 kHz, reaches furthest; young ears may hear a faint whine</option>
+            <option value="HIGH">Quiet — 18.9–20.4 kHz, inaudible; shorter reach</option>
+            <option value="AUD">Audible — 4.1–5.6 kHz, everyone hears it</option>
+          </select></label>
+        <label id="audField" class="check" style="margin-top:12px"><input type="checkbox" id="aud"> <span>Use the audible band when both quiet bands are jammed. Everyone nearby will hear the messages as a warble, and a jammer would have to be loud enough for everyone to hear too.</span></label>
+        </div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="compress"> <span>Compress private texts before encryption when it saves space. All recipients need v23 or later.</span></label>
+        <label class="field">Volume <input id="volume" type="range" min="5" max="100" value="100"></label>
+        <label class="field">Microphone level <div class="mic"><div id="meter"></div></div></label>
+        <label id="busyField" class="field">"Room is loud" level (Ultrasound only) <input id="busy" type="range" min="0.005" max="0.2" step="0.005" value="0.05"></label>
+        <label id="keepField" class="check" style="margin-top:12px"><input id="keep" type="checkbox"> <span>Send failed signal samples to this page’s server for diagnostics (modem bands only)</span></label>
+        <div class="small dim" style="margin-top:12px"><span id="stats"></span> · waiting to send: <span id="q">0</span></div>
+        <h3 style="margin-top:14px">Air log</h3>
+        <div class="tiny faint">Every frame sent and received. Paste this when something does not arrive.</div>
+        <div id="log"></div>
+      </details>
+    </div>
+  </div>
+
+  <!-- ================= You ================= -->
+  <div class="tab" id="tab-you" style="display:none">
+    <h1>Your profile</h1>
+    <section class="card profile">
+      <div class="cover"><canvas class="landscape" aria-hidden="true" width="2000" height="490"></canvas></div>
+      <div class="identity">
+        <span id="myav" class="av lg"></span>
+        <div class="identityName">
+          <div id="myname"></div>
+          <button id="copyid" class="quiet" aria-label="Copy device ID" title="Copy device ID"><code id="me"></code><svg class="i sm" aria-hidden="true"><use href="#i-copy"/></svg></button>
+        </div>
+        <button id="editname" aria-expanded="false" aria-controls="nameeditor" class="ghost sm"><svg class="i sm" aria-hidden="true"><use href="#i-edit"/></svg>Edit name</button>
+      </div>
+      <div id="nameeditor" hidden>
+        <label for="name">Display name</label>
+        <div class="row">
+          <input type="text" id="name" placeholder="Your public name" maxlength="40" autocomplete="off">
+          <button id="cancelname" class="quiet sm">Cancel</button>
+          <button id="setname" class="sm" disabled>Save</button>
+        </div>
+        <div class="small dim">Your device signs each public post. Changing your name publishes a signed update.</div>
+      </div>
+    </section>
+    <section class="card contacts">
+      <div class="between">
+        <h2><svg class="i " aria-hidden="true"><use href="#i-users"/></svg>People<span id="numPeople" class="total"></span></h2>
+        <button class="quiet guide" id="explainTrust" aria-expanded="false" aria-controls="trustGuide"><svg class="i sm" aria-hidden="true"><use href="#i-info"/></svg>How trust works</button>
+      </div>
+      <div id="trustGuide" class="small dim" hidden>
+        <p><b>Trust</b> keeps more of someone’s posts and adds them to People I know. Only you see this choice.</p>
+        <p><b>Vouch</b> publicly recommends someone. Phones that trust you keep more of that person’s posts.</p>
+        <p><b>Mute</b> hides someone’s posts and stops your device from carrying them. Unknown authors get limited storage.</p>
+      </div>
+      <div id="people"></div>
+    </section>
+    <section class="card storage">
+      <details>
+        <summary>
+          <svg class="i " aria-hidden="true"><use href="#i-storage"/></svg><span class="grow"><strong>Device storage</strong><span id="usage" class="small dim"></span></span>
+          <span class="manage">Manage</span>
+        </summary>
+        <div class="storageActions">
+          <div class="between"><div><strong>Public posts</strong><div class="small dim">Remove saved posts. Keep private messages and sealed packets.</div></div><button id="wipe" class="danger sm">Delete posts</button></div>
+          <div class="between"><div><strong>Sealed packets</strong><div class="small dim">Clear outgoing messages and relays. Keep your conversations and contacts.</div></div><button id="clearPackets" class="danger sm">Clear packets</button></div>
+          <div class="between"><div><strong>Device identity</strong><div class="small dim">Replace your keys and erase contacts, private messages and sealed packets. Keep public posts and settings.</div></div><button id="newid" class="danger sm">New identity</button></div>
+          <div class="between"><div><strong>Start over</strong><div class="small dim">Erase all Undertone data for this site in this browser and create a fresh identity.</div></div><button id="eraseAll" class="danger sm">Erase all data</button></div>
+        </div>
+      </details>
+    </section>
+  </div>
+  <footer class="creator-footer">
+    <span>Built by <strong>Sairaj Balaji</strong></span>
+    <a class="linkedin" href="https://www.linkedin.com/in/sairaj-balaji-7295b2246/" target="_blank" rel="author noopener noreferrer" aria-label="Sairaj Balaji on LinkedIn (opens in a new tab)"><b aria-hidden="true">in</b>LinkedIn <span aria-hidden="true">↗</span></a>
+  </footer>
+</main>
+
+
+
+<div class="scrim" id="scrim"><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Message settings" tabindex="-1"></div></div>
+<div class="toast" role="status" id="toast"></div>
+
+<script src="landscape.js"></script>
+<script src="lib/nacl-fast.min.js"></script>
+<script src="lib/ggwave.js"></script>
+<script src="rs.js"></script>
+<script src="core.js"></script>
+<script src="seal.js"></script>
+<script src="jam.js"></script>
+<script src="chirp.js"></script>
+<script src="air.js"></script>
+<script src="mac.js"></script>
+<script src="longsync.js"></script>
+<script src="combine.js"></script>
+<script src="modem.js"></script>
+<script src="app.js"></script>
+<script src="progress.js"></script>
+<script src="msg-ui.js"></script>
+<script src="vz-bridge.js"></script>
+</body>
+</html>

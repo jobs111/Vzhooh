@@ -1,0 +1,33 @@
+name: Watch for Undertone updates
+
+# Sound mode (public/sound/) is a pinned copy of https://github.com/sparkyniner/undertone.
+# Once a week this checks whether a newer version exists and, if so, opens an issue as a reminder.
+# Updating stays a deliberate step: npm run sound:update, test, commit.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the copy with the latest Undertone
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ours=$(node -p "require('./public/sound/VZHOOH.json').commit")
+          latest=$(git ls-remote https://github.com/sparkyniner/undertone HEAD | cut -f1)
+          echo "copy: $ours  latest: $latest"
+          if [ -z "$latest" ] || [ "$ours" = "$latest" ]; then echo "Up to date."; exit 0; fi
+          title="Undertone: new version ${latest:0:7}"
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq "[.[] | select(.title == \"$title\")] | length")
+          if [ "$open" != "0" ]; then echo "Reminder already open."; exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="Вышла новая версия звукового режима (Undertone): https://github.com/sparkyniner/undertone/commit/$latest
+
+          Сейчас на сайте: ${ours:0:7}. Чтобы обновить: \`npm run sound:update\`, прогнать тесты (\`npm test\`), закоммитить. Обновление не применяется автоматически: этот код работает на одном адресе с чатами, поэтому каждую версию нужно проверить."

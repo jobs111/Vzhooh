@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en" data-static>
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Sairaj Balaji">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" type="image/png" sizes="32x32" href="relay-32.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="relay.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="relay-180.png">
+<title>Music messages · Undertone</title>
+<style>
+  :root {
+    color-scheme:light; --bg:#f6f8fc; --ink:#131e35; --dim:#52617a; --line:#dfe5ee;
+    --blue:#2854e8; --pale:#edf3ff; --green:#08765a; --orange:#995107; --red:#b42f42;
+    --shadow:0 2px 4px #142a5505, 0 6px 16px #142a5503;
+  }
+  * { box-sizing:border-box }
+  [hidden] { display:none!important }
+  body { margin:0; color:var(--ink); background:var(--bg); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased }
+  a { text-decoration:none; color:var(--blue); font-weight:600 }
+  a:hover { text-decoration:underline }
+  svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+  header { border-bottom:1px solid var(--line); background:white; padding-top:env(safe-area-inset-top) }
+  .bar,main { width:min(100%, 708px); margin:auto; padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right)) }
+  .bar,.row { display:flex; align-items:center; justify-content:space-between; gap:12px }
+  .bar { min-height:68px }
+  .bar a,button,.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px }
+  .bar a:hover,.btn:hover { text-decoration:none }
+  .brand img { width:154px; height:auto; display:block }
+  .back { font-size:14px; color:var(--dim) }
+  .back:hover { color:var(--blue) }
+  .back svg { width:17px }
+  main { padding-top:30px; padding-bottom:calc(40px + env(safe-area-inset-bottom)) }
+  h1,h2,p { margin:0 }
+  h1 { font-size:30px; letter-spacing:-.04em; font-weight:700; line-height:1.2 }
+  h2 { font-size:18px; letter-spacing:-.025em; line-height:1.35; font-weight:650 }
+  p,.dim { color:var(--dim) }
+  p { font-size:14px }
+  .intro { margin-top:8px; font-size:15px }
+  .panel { background:white; padding:22px; border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); min-width:0 }
+  input,select,textarea,button,.btn { min-width:0; font:inherit; color:inherit; border-radius:10px; border:1px solid transparent; padding:11px 13px; line-height:1.4; accent-color:var(--blue) }
+  button,.btn { padding:11px 16px; text-align:center; font-size:15px; font-weight:600; color:white; background:var(--blue); line-height:1.3; cursor:pointer; transition:background-color .15s,color .15s,border-color .15s }
+  input,select,textarea { width:100%; background:white; border-color:#cfd8e5; font-size:16px }
+  select { text-overflow:ellipsis; padding-right:32px; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2352617a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E"); background-position:right 11px center; background-repeat:no-repeat; background-size:17px }
+  input::placeholder,textarea::placeholder { color:#697792 }
+  textarea { resize:vertical; display:block; min-height:88px }
+  :focus-visible { outline:3px solid #7998ff; outline-offset:3px }
+  :is(select,input,textarea):focus-visible { border-color:var(--blue); outline:3px solid #2854e81f; outline-offset:0 }
+  .muted,.ghost { background:white; color:var(--ink); border-color:#d3dce9 }
+  @media(hover:hover) {
+    button:not(:disabled):hover,.btn:hover { background-color:#1c42c0 }
+    :is(.muted,.ghost):not(:disabled):hover { color:var(--blue); background:var(--pale); border-color:#bed0fa }
+  }
+  button:disabled,select:disabled,input:disabled { background-color:#edf1f7; color:#60718a; border-color:transparent; opacity:1; cursor:default }
+  .small,.minor { font-size:13px; color:var(--dim); font-weight:400; line-height:1.5 }
+  .bad { color:var(--red)!important }
+  .good,.ok { color:var(--green) }
+  details { border-top:1px solid var(--line) }
+  summary { cursor:pointer; font-size:14px; font-weight:600; display:flex; align-items:center; gap:10px; justify-content:space-between; min-height:52px; color:var(--dim); list-style:none }
+  summary::-webkit-details-marker { display:none }
+  summary::after { content:""; flex:none; border:solid currentColor; border-width:0 1.6px 1.6px 0; width:7px; height:7px; transform:rotate(45deg); margin:0 5px 4px }
+  details[open] summary::after { transform:rotate(225deg); margin:4px 5px 0 0 }
+  details[open] { padding-bottom:14px }
+  @media(max-width:560px) {
+    .bar { min-height:58px }
+    .brand img { width:clamp(120px,38vw,138px) }
+    main { padding-top:20px }
+    h1 { font-size:27px }
+    .intro { font-size:14px }
+    .panel { padding:16px }
+    .row { gap:8px }
+  }
+  @media(prefers-reduced-motion:reduce) { * { transition:none!important } }
+
+  .heading { flex-wrap:wrap; row-gap:6px }
+  .secure { display:inline-flex; align-items:center; gap:5px; color:var(--green); font-size:13px; font-weight:500 }
+  .secure svg { width:15px; height:15px; stroke-width:2 }
+  #unlock { margin-top:20px }
+  label { font-weight:600; font-size:14px; display:block; margin:0 0 6px }
+  .highlight { font-size:13px; font-weight:500; color:var(--blue); font-variant-numeric:tabular-nums; text-align:right }
+  nav,.ab { background:#e7edf6; display:flex; padding:4px; border-radius:13px; gap:4px; margin:22px 0 16px }
+  nav button,.ab button { background:transparent; color:var(--dim); font-size:14px; flex:1; padding:8px 4px; min-height:40px }
+  nav button:not(:disabled):hover,.ab button:not(:disabled):hover { background-color:#f5f8ff }
+  nav button[aria-pressed=true],.ab button[aria-pressed=true] { background:white; color:var(--blue); box-shadow:0 1px 4px #0f23461c }
+  nav button:disabled { color:var(--dim) }
+  .stack,section,.panel { display:grid; gap:18px; grid-template-columns:minmax(0,1fr) }
+  .file { position:relative; flex-direction:column; padding:20px 15px; background:var(--pale); border-radius:16px; border:1.5px dashed #9db6f7; overflow:hidden; color:var(--blue); font-size:16px; gap:5px }
+  .file.over,.file:not(:disabled):hover,.muted.over { background:#e3edff; border-color:var(--blue) }
+  .file .minor { text-wrap:balance }
+  .art { width:100%; display:grid; justify-items:center; align-items:center; position:relative; margin-bottom:5px; pointer-events:none }
+  .ribbon { position:absolute; height:72px; width:calc(100% + 32px); stroke-width:.85; stroke:#5986f7 }
+  .record { position:relative; width:55px; height:55px; stroke:none; filter:drop-shadow(0 3px 4px #173d922b) }
+  button.small { color:var(--blue); font-weight:600; padding:7px 12px; min-height:40px; flex-shrink:0 }
+  .wide { width:100% }
+  #track { gap:14px; scroll-margin:16px }
+  #localNote a { white-space:nowrap }
+  #filename { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:640 }
+  .name { min-width:0 }
+  canvas { display:block; width:100%; height:64px; filter:hue-rotate(-18deg) saturate(1.55) brightness(.75) }
+  audio { width:100%; height:44px; display:block }
+  .ab { margin:0; background:var(--bg) }
+  .ab button { min-height:36px }
+  #notice,#readStatus,#lockError { overflow-wrap:anywhere; font-size:14px; color:var(--green) }
+  #notice:empty,#readStatus:empty,#lockError:empty,#inputAdvice:empty { display:none }
+  #message { white-space:pre-wrap; font-size:19px; line-height:1.45 }
+  #inbox { background:#edfbf5; border-color:#b1e7d2; overflow-wrap:anywhere }
+  .divider { display:flex; align-items:center; gap:14px; font-size:13px; color:var(--dim) }
+  .divider::before,.divider::after { content:""; height:1px; background:var(--line); flex:1 }
+  #listen[aria-pressed=true] { background:var(--red) }
+  #input { display:grid; gap:9px; padding:14px; background:var(--bg); border-radius:10px }
+  #inputTitle { display:flex; color:var(--dim); font-size:13px; justify-content:space-between }
+  #inputTime { font-variant-numeric:tabular-nums }
+  #inputAdvice { font-size:13px; color:var(--orange) }
+  #level { overflow:hidden; background:#dce3ee; border-radius:6px; height:6px }
+  #level i { display:block; width:0; height:100%; background:var(--green); transition:width .1s }
+  details { margin-top:20px }
+  details p { margin-bottom:10px; line-height:1.6 }
+  @media(max-width:560px) { .intro span { display:block } }
+  .version { font-variant-numeric:tabular-nums; font-size:12px; color:var(--dim) }
+  @media(max-width:560px) {
+    .secure { font-size:12px }
+    section,.panel, .stack { gap:14px }
+    .file { padding-block:16px }
+    .file .minor { max-width:245px }
+    .file .minor .sep { display:none }
+    .file .minor .limits { display:block }
+    nav { margin:16px 0 14px }
+    .drop { display:none }
+    .ribbon { opacity:.8 }
+  }
+  @media(max-width:355px) { .highlight { font-size:12px } .file { padding-inline:8px } }
+</style>
+<link rel="stylesheet" href="creator.css">
+</head>
+<body>
+<svg aria-hidden="true" style="display:none"><defs>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M9 17V5l12-3v12M9 9l12-3"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="14.5" rx="3" ry="2.5"/></symbol>
+  <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-16v20m4-15v10m4-13v16m4-10v4"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-3 0h6"/></symbol>
+  <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5m-14 5v5h18v-5"/></symbol>
+</defs></svg>
+<header>
+  <div class="bar">
+    <div class="creator">
+      <a class="brand" href="./" aria-label="Undertone feed"><img src="relay-wordmark.svg" width="820" height="146" alt="Undertone"></a>
+      <a class="byline" href="https://www.linkedin.com/in/sairaj-balaji-7295b2246/" target="_blank" rel="author noopener noreferrer" aria-label="Built by Sairaj Balaji · LinkedIn (opens in a new tab)">
+        <span>Built by <strong>Sairaj Balaji</strong></span>
+        <span class="linkedin" aria-hidden="true"><b>in</b><span>LinkedIn</span></span>
+      </a>
+    </div>
+    <a class="back" href="./#messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Messages</a>
+  </div>
+</header>
+<main>
+  <div class="row heading">
+    <h1>Music messages</h1>
+    <span class="secure"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg>End-to-end encrypted</span>
+  </div>
+  <p class="intro">Send a private message in a song. <span>Audio stays on this device.</span></p>
+  <form class="panel" id="unlock" hidden>
+    <h2>Unlock Messages</h2>
+    <input type="password" id="pass" placeholder="Passcode" aria-label="Passcode" autocomplete="current-password" required>
+    <button>Unlock</button><p id="lockError" role="alert" class="bad"></p>
+  </form>
+  <div id="studio" hidden>
+    <nav aria-label="Music tools">
+      <button id="encodeTab" aria-pressed="true"><svg><use href="#note"/></svg>Encode</button>
+      <button id="receiveTab" aria-pressed="false"><svg><use href="#wave"/></svg>Receive</button>
+    </nav>
+    <section id="send">
+      <input hidden type="file" accept="audio/*,.flac,.m4a,.mp3,.wav,.ogg,.aac" id="song">
+      <button id="choose" class="file">
+        <span class="art" aria-hidden="true">
+          <svg class="ribbon" viewBox="0 0 620 90" preserveAspectRatio="none">
+            <defs>
+              <g id="sound">
+                <path d="M0 25C105 165 137 -50 222 41C250 71 274 55 316 37"/>
+                <path d="M0 29C102 154 144 -52 223 42C249 73 276 57 316 39"/>
+                <path d="M0 33C99 143 151 -54 224 43C248 75 278 59 316 41"/>
+                <path d="M0 37C96 132 158 -56 225 44C247 77 280 61 316 43"/>
+                <path d="M0 41C93 121 165 -58 226 45C246 79 282 63 316 45"/>
+                <path d="M0 45C90 110 172 -60 227 46C245 81 284 65 316 47"/>
+                <path d="M0 49C87 99 179 -62 228 47C244 83 286 67 316 49"/>
+                <path d="M0 53C84 88 186 -64 229 48C243 85 288 69 316 51"/>
+                <path d="M0 57C81 77 193 -66 230 49C242 87 290 71 316 53"/>
+              </g>
+            </defs>
+            <use href="#sound"/>
+            <use href="#sound" transform="translate(620 90) scale(-1 -1)"/>
+          </svg>
+          <svg class="record" viewBox="0 0 56 56">
+            <circle cx="28" cy="28" r="27" fill="#2854e8"/>
+            <g stroke="#7297ff" stroke-width="1.1">
+              <circle cx="28" cy="28" r="23"/><circle cx="28" cy="28" r="19"/>
+              <circle cx="28" cy="28" r="15"/>
+            </g>
+            <path d="M28 28L11 7A27 27 0 0 1 24 1ZM28 28L45 49A27 27 0 0 1 32 55Z" fill="#fff" opacity=".18"/>
+            <circle cx="28" cy="28" r="10" fill="white"/><circle cx="28" cy="28" r="3.5" fill="#2854e8"/>
+          </svg>
+        </span>
+        <span>Choose a song<span class="drop"> or drop it here</span></span>
+        <span class="minor">MP3, WAV, M4A and more<span class="sep"> · </span><span class="limits">11 sec to 6 min · Up to 80 MB</span></span>
+      </button>
+      <div id="track" class="panel" hidden>
+        <div class="row">
+          <div class="name"><div id="filename"></div><p class="minor" id="trackInfo"></p></div>
+          <button class="muted small" id="change">Change</button>
+        </div>
+        <canvas aria-hidden="true" id="waveform" width="1056" height="128"></canvas>
+        <div class="ab" id="compare" hidden>
+          <button id="original" aria-pressed="true">Original</button>
+          <button id="encoded" aria-pressed="false">Encoded</button>
+        </div>
+        <audio id="player" controls preload="metadata" aria-label="Song preview"></audio>
+        <div class="stack" id="result" hidden>
+          <div><h2 class="good">Message verified in the WAV</h2><p id="resultInfo" style="margin-top:5px"></p></div>
+          <a class="btn wide" download="undertone-music.wav" id="download"><svg><use href="#save"/></svg>Save encoded WAV</a>
+          <p class="minor" id="playTip"></p>
+        </div>
+      </div>
+      <div class="panel">
+        <div>
+          <label for="recipient">Recipient</label>
+          <select id="recipient"></select>
+          <p id="localNote" class="minor" style="margin-top:7px">Private tests open only in this browser. <a href="./#messages">Add a contact</a> to reach someone else.</p>
+        </div>
+        <div>
+          <div class="row" style="margin-bottom:7px"><label for="text" style="margin:0">Private message</label><span class="highlight" id="duration"></span></div>
+          <textarea rows="2" id="text" placeholder="Write a message…" maxlength="1017" autocomplete="off" spellcheck="false"></textarea>
+          <div class="row" style="margin-top:8px"><span id="count" class="minor"></span><span class="minor">Expires in 7 days</span></div>
+          <p id="repeatHint" class="minor" style="margin-top:7px" hidden></p>
+        </div>
+        <button id="make" disabled><svg><use href="#wave"/></svg>Encode in song</button>
+        <p id="notice" role="status"></p>
+      </div>
+    </section>
+    <section id="receive" hidden>
+      <div class="panel">
+        <h2>Listen to another device</h2>
+        <p>Tap Listen and play the encoded song on the other device. Keep this page open. Listening stops when the message arrives.</p>
+        <button id="listen" aria-pressed="false"><svg><use href="#mic"/></svg><span>Listen</span></button>
+        <div hidden id="input">
+          <div id="inputTitle"><span>Microphone level</span><span id="inputTime">0:00</span></div>
+          <div id="level"><i></i></div>
+          <p id="inputAdvice"></p>
+        </div>
+        <p role="status" id="readStatus"></p>
+        <div class="divider">or</div>
+        <input hidden type="file" accept="audio/*,.wav,.flac,.m4a,.mp3,.ogg,.aac" id="import">
+        <button class="muted" id="open"><svg><use href="#note"/></svg>Read an audio file</button>
+      </div>
+      <div class="panel" id="inbox" hidden><h2 id="author"></h2><div id="message"></div><a href="./#messages" id="thread">View Messages →</a></div>
+    </section>
+    <details>
+      <summary>How music messages work</summary>
+      <p>Undertone adjusts frequencies already in the music from about 280 Hz to 7.9 kHz. You may hear changes in tone. Each repeat carries different error correction so the receiver can combine weak copies. The changes are detectable. There’s no added ringtone or ultrasonic signal.</p>
+      <p>For more range, use a song long enough for several copies. Steady vocals and percussion work best. Sparse tracks, loud rooms and lossy audio conversion can make the message unreadable. Use v23.4 or later on both devices. To get the extra protection on an old track, encode the original song again.</p>
+      <p>Only the chosen device or group can read the message. Music messages stay out of the normal relay queue. Encoding does not play, upload or send anything. Opening this page leaves the live exchange.</p>
+    </details>
+    <p class="version">Undertone v23.13</p>
+  </div>
+  <footer class="creator-footer">
+    <span>Built by <strong>Sairaj Balaji</strong></span>
+    <a class="linkedin" href="https://www.linkedin.com/in/sairaj-balaji-7295b2246/" target="_blank" rel="author noopener noreferrer" aria-label="Sairaj Balaji on LinkedIn (opens in a new tab)"><b aria-hidden="true">in</b>LinkedIn <span aria-hidden="true">↗</span></a>
+  </footer>
+</main>
+<script src="lib/nacl-fast.min.js"></script><script src="core.js"></script><script src="seal.js"></script>
+<script src="music.js"></script><script src="music-mic.js"></script><script src="music-ui.js"></script>
+</body></html>

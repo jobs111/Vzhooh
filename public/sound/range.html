@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en" data-static>
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Sairaj Balaji">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff">
+<link rel="icon" type="image/png" sizes="32x32" href="relay-32.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="relay.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="relay-180.png">
+<title>Range test · Undertone</title>
+<style>
+  :root {
+    color-scheme:light; --bg:#f6f8fc; --ink:#131e35; --dim:#52617a; --line:#dfe5ee;
+    --blue:#2854e8; --pale:#edf3ff; --green:#08765a; --orange:#995107; --red:#b42f42;
+    --shadow:0 2px 4px #142a5505, 0 6px 16px #142a5503;
+  }
+  * { box-sizing:border-box }
+  [hidden] { display:none!important }
+  body { margin:0; color:var(--ink); background:var(--bg); font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased }
+  a { text-decoration:none; color:var(--blue); font-weight:600 }
+  a:hover { text-decoration:underline }
+  svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+  header { border-bottom:1px solid var(--line); background:white; padding-top:env(safe-area-inset-top) }
+  .bar,main { width:min(100%, 708px); margin:auto; padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right)) }
+  .bar,.row { display:flex; align-items:center; justify-content:space-between; gap:12px }
+  .bar { min-height:68px }
+  .bar a,button,.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px }
+  .bar a:hover,.btn:hover { text-decoration:none }
+  .brand img { width:154px; height:auto; display:block }
+  .back { font-size:14px; color:var(--dim) }
+  .back:hover { color:var(--blue) }
+  .back svg { width:17px }
+  main { padding-top:30px; padding-bottom:calc(40px + env(safe-area-inset-bottom)) }
+  h1,h2,p { margin:0 }
+  h1 { font-size:30px; letter-spacing:-.04em; font-weight:700; line-height:1.2 }
+  h2 { font-size:18px; letter-spacing:-.025em; line-height:1.35; font-weight:650 }
+  p,.dim { color:var(--dim) }
+  p { font-size:14px }
+  .intro { margin-top:8px; font-size:15px }
+  .panel { background:white; padding:22px; border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); min-width:0 }
+  input,select,textarea,button,.btn { min-width:0; font:inherit; color:inherit; border-radius:10px; border:1px solid transparent; padding:11px 13px; line-height:1.4; accent-color:var(--blue) }
+  button,.btn { padding:11px 16px; text-align:center; font-size:15px; font-weight:600; color:white; background:var(--blue); line-height:1.3; cursor:pointer; transition:background-color .15s,color .15s,border-color .15s }
+  input,select,textarea { width:100%; background:white; border-color:#cfd8e5; font-size:16px }
+  select { text-overflow:ellipsis; padding-right:32px; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2352617a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E"); background-position:right 11px center; background-repeat:no-repeat; background-size:17px }
+  input::placeholder,textarea::placeholder { color:#697792 }
+  textarea { resize:vertical; display:block; min-height:88px }
+  :focus-visible { outline:3px solid #7998ff; outline-offset:3px }
+  :is(select,input,textarea):focus-visible { border-color:var(--blue); outline:3px solid #2854e81f; outline-offset:0 }
+  .muted,.ghost { background:white; color:var(--ink); border-color:#d3dce9 }
+  @media(hover:hover) {
+    button:not(:disabled):hover,.btn:hover { background-color:#1c42c0 }
+    :is(.muted,.ghost):not(:disabled):hover { color:var(--blue); background:var(--pale); border-color:#bed0fa }
+  }
+  button:disabled,select:disabled,input:disabled { background-color:#edf1f7; color:#60718a; border-color:transparent; opacity:1; cursor:default }
+  .small,.minor { font-size:13px; color:var(--dim); font-weight:400; line-height:1.5 }
+  .bad { color:var(--red)!important }
+  .good,.ok { color:var(--green) }
+  details { border-top:1px solid var(--line) }
+  summary { cursor:pointer; font-size:14px; font-weight:600; display:flex; align-items:center; gap:10px; justify-content:space-between; min-height:52px; color:var(--dim); list-style:none }
+  summary::-webkit-details-marker { display:none }
+  summary::after { content:""; flex:none; border:solid currentColor; border-width:0 1.6px 1.6px 0; width:7px; height:7px; transform:rotate(45deg); margin:0 5px 4px }
+  details[open] summary::after { transform:rotate(225deg); margin:4px 5px 0 0 }
+  details[open] { padding-bottom:14px }
+  @media(max-width:560px) {
+    .bar { min-height:58px }
+    .brand img { width:clamp(120px,38vw,138px) }
+    main { padding-top:20px }
+    h1 { font-size:27px }
+    .intro { font-size:14px }
+    .panel { padding:16px }
+    .row { gap:8px }
+  }
+  @media(prefers-reduced-motion:reduce) { * { transition:none!important } }
+
+  .heading { flex-wrap:wrap }
+  #speednote,.intro { text-wrap:pretty }
+  .power { display:flex; align-items:center; gap:12px; margin-left:auto; font-size:14px }
+  #on { min-width:87px; flex:none }
+  body.on #on { display:none }
+  body.on .power { min-height:44px }
+  #pulse { display:block; flex:none; width:9px; height:9px; margin-right:-4px; border-radius:50%; background:#8d9cb3; transition:background .5s,box-shadow .5s }
+  body.on #pulse { background:#089a76; box-shadow:0 0 0 4px #d5f4e9 }
+  body.sending #pulse,body.on #pulse.hit { background:var(--blue); box-shadow:0 0 0 5px #d8e5ff; transition:none }
+  #state { overflow-wrap:anywhere; color:var(--dim); font-weight:500 }
+  #state.warn,.mid { color:var(--orange) }
+  .measure { display:grid; gap:16px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:22px }
+  body.sending .measure { grid-template-columns:minmax(0,1fr) }
+  main > section, .results, .support { margin-top:16px }
+  h2 { display:flex; align-items:center; gap:9px; margin-bottom:15px }
+  h2 svg { color:var(--blue); width:21px; height:21px }
+  .adjust { gap:12px; justify-content:flex-start; margin-bottom:12px }
+  .adjust label { position:relative; width:100%; max-width:190px; min-width:0; display:flex; align-items:center }
+  .adjust label span { position:absolute; right:14px; color:var(--dim); font-weight:500; pointer-events:none }
+  #dist { font-size:21px; font-weight:600; padding:6px 29px 6px 11px; text-align:center; height:46px; appearance:textfield; font-variant-numeric:tabular-nums }
+  #dist::-webkit-inner-spin-button,#dist::-webkit-outer-spin-button { appearance:none }
+  .sq { width:46px; height:46px; font-size:24px; padding:0; font-weight:500; color:var(--blue); flex:none }
+  body.sending #distnote::after { content:" The sender includes the distance in each signal." }
+  #rx { background:var(--pale); border-color:#d5e2ff; box-shadow:none }
+  #rx h2 { margin-bottom:10px }
+  .big { color:var(--blue); font-size:44px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.22; letter-spacing:-.04em; margin-bottom:9px }
+  .big.ok { color:var(--green) }
+  .big.mid { color:var(--orange) }
+  #rate:not(:empty) { margin-top:4px; font-variant-numeric:tabular-nums }
+  #dots:not(:empty) { display:flex; flex-wrap:wrap; margin-top:14px; gap:4px }
+  #dots i { flex:0 1 9px; height:9px; border-radius:50% }
+  #dots .g { background:var(--green) }
+  #dots .m { background:var(--red) }
+  .parameters { display:grid; gap:14px; grid-template-columns:repeat(3,minmax(0,1fr)) }
+  label.f { display:grid; min-width:0; gap:6px; font-weight:600; font-size:14px }
+  label.f select { font-size:15px; font-weight:400; line-height:1.4 }
+  #ringnote,#batch,#speednote { margin-top:12px }
+  #batch,.check { display:flex; gap:9px; align-items:flex-start; cursor:pointer; font-size:14px }
+  input[type=checkbox] { height:17px; width:17px; padding:0; margin:2px 0; flex:none }
+  .actions { margin-top:16px; justify-content:flex-start; flex-wrap:wrap }
+  #send { min-width:165px }
+  #send.stop { background:var(--red) }
+  #txnow { font-weight:500; font-variant-numeric:tabular-nums }
+  .table-wrap { overflow-x:auto; margin-bottom:12px }
+  table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums }
+  th { text-align:left; color:var(--dim); font-size:13px; font-weight:500; background:var(--bg); padding:8px 7px }
+  th:first-child { border-radius:8px 0 0 8px }
+  th:last-child { border-radius:0 8px 8px 0 }
+  td { padding:11px 7px; border-bottom:1px solid var(--line) }
+  td:nth-child(4) { font-weight:600 }
+  td[colspan] { text-align:center; padding-block:18px }
+  tr.live td:first-child::after { content:""; display:inline-block; width:7px; height:7px; margin-left:5px; background:var(--green); border-radius:50%; vertical-align:middle }
+  #copy { color:var(--blue) }
+  #clear { border-color:transparent; color:var(--red) }
+  #clear:hover { background:#fff4f6 }
+  #log,#out { font:13px/1.6 ui-monospace,monospace; overflow:auto; margin-top:12px; overflow-wrap:anywhere }
+  #log { max-height:220px; color:var(--dim) }
+  #log:empty { display:none }
+  ol { padding-left:20px; margin:0 }
+  ol li { margin-bottom:8px; font-size:14px }
+  li::marker { color:var(--blue); font-weight:600 }
+  @media(max-width:650px) {
+    .measure { grid-template-columns:minmax(0,1fr); margin-top:18px; gap:14px }
+    .adjust { gap:10px }
+    h2 { font-size:17px; margin-bottom:13px }
+    .heading { column-gap:5px }
+    .power { font-size:13px; gap:9px }
+    body.sending .power { margin:0; padding-left:5px; min-height:24px }
+    #on { min-height:44px; padding:9px 12px; min-width:auto }
+    #rx h2 { margin-bottom:6px }
+    .big { margin-bottom:5px; font-size:35px }
+    #send { width:100% }
+    .parameters { grid-template-columns:1fr; gap:12px }
+    label.f select { font-size:16px }
+    main > section, .support { margin-top:14px }
+    table,tbody { display:block }
+    thead { position:absolute; clip-path:inset(50%); height:1px; width:1px; overflow:hidden }
+    tr { display:grid; grid-template-columns:1fr 1.3fr 1fr; gap:10px; border-bottom:1px solid var(--line); padding:14px 0; overflow-wrap:anywhere }
+    tr:first-child { border-top:1px solid var(--line) }
+    td { display:block; border:0; padding:0 }
+    td[colspan] { grid-column:1/-1; padding-block:4px }
+    td:not([colspan])::before { display:block; color:var(--dim); font-weight:400; font-size:12px; margin-bottom:3px }
+    td:first-child:not([colspan])::before { content:"Distance" }
+    td:nth-child(2)::before { content:"Speed" }
+    td:nth-child(3)::before { content:"Arrived" }
+    td:nth-child(4)::before { content:"Success" }
+    td:nth-child(5)::before { content:"B/s" }
+    td:nth-child(6)::before { content:"Signal" }
+  }
+</style>
+<link rel="stylesheet" href="creator.css">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="creator">
+      <a class="brand" href="./" aria-label="Undertone feed"><img src="relay-wordmark.svg" width="820" height="146" alt="Undertone"></a>
+      <a class="byline" href="https://www.linkedin.com/in/sairaj-balaji-7295b2246/" target="_blank" rel="author noopener noreferrer" aria-label="Built by Sairaj Balaji · LinkedIn (opens in a new tab)">
+        <span>Built by <strong>Sairaj Balaji</strong></span>
+        <span class="linkedin" aria-hidden="true"><b>in</b><span>LinkedIn</span></span>
+      </a>
+    </div>
+    <a class="back" href="./#nearby"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Nearby</a>
+  </div>
+</header>
+<main>
+  <div class="row heading">
+    <h1>Range test</h1>
+    <div class="power"><span id="pulse"></span><span id="state" role="status">Off</span><button id="on">Turn on</button></div>
+  </div>
+  <p class="intro">Open this page on both devices. Turn on the receiver first. Start at a comfortable volume on the sender. Some speakers may hiss.</p>
+  <div class="measure">
+    <section class="panel">
+      <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M21 5v14M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3"/></svg>Distance</h2>
+      <div class="row adjust">
+        <button id="minus" class="ghost sq" aria-label="One metre less">−</button>
+        <label><input id="dist" type="number" inputmode="decimal" min="0" step="0.5" placeholder="–" aria-label="Distance in metres" aria-describedby="distnote"><span>m</span></label>
+        <button id="plus" class="ghost sq" aria-label="One metre more">+</button>
+      </div>
+      <p id="distnote" class="small">Update the distance each time you move. Leave it blank on the stationary device.</p>
+    </section>
+    <section class="panel" id="rx">
+      <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-16v20m4-15v10m4-13v16m4-10v4"/></svg>Signals received</h2>
+      <div id="big" class="big">–</div>
+      <div id="sub" class="small"></div>
+      <div id="rate" class="small"></div>
+      <div id="dots" aria-hidden="true"></div>
+    </section>
+  </div>
+  <section class="panel">
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 8h4L12 3.5v17L6.5 16h-4zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg>Send from this device</h2>
+    <div class="parameters">
+      <label class="f">Speed<select id="speed"><option value="RING">Ringtone · audible</option><option value="ULTRASOUND">Ultrasound · ggwave</option><option value="BURST">Ultrasound · fast burst</option><option value="DOUBLE">Ultrasound · 2 copies</option><option value="FOUR">Ultrasound · 4 copies</option><option value="C32">Coherent 32</option><option value="C64">Coherent 64</option><option value="C96">Coherent 96 · 8-PSK</option><option value="CHIRP7" selected>Room</option><option value="CHIRP6">Quick</option><option value="FAST">Near</option><option value="CHIRP8">Steady (devices lying still)</option><option value="CHIRP9">Far (devices lying still)</option></select></label>
+      <label class="f">Sound<select id="band"><option value="AUD" disabled hidden>Audible ringtone</option><option value="GG" disabled hidden>ggwave (15–19.5 kHz)</option><option value="LOW" selected>Strong (17–18.6 kHz)</option><option value="HIGH">Quiet (18.9–20.4 kHz)</option></select></label>
+      <label class="f">Signal size<select id="size"><option value="12" selected>Short (quicker test)</option><option value="50">Full message piece</option><option value="146" disabled hidden>Packed · 146 B</option></select></label>
+    </div>
+    <div id="ringnote" class="small" hidden>Only the audible ringtone is enabled. Turn it off in <a href="./#nearby">Nearby</a> to test other speeds.</div>
+    <label id="batch" class="small" hidden><input id="ten" type="checkbox" checked> Stop after 10 signals</label>
+    <div id="speednote" class="small"></div>
+    <div class="row actions"><button id="send">Start sending</button><span id="txnow" class="small" hidden></span></div>
+  </section>
+
+  <section class="panel results">
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v17h18M8 16v-3M13 16V9M18 16V4"/></svg>Results on this device</h2>
+    <div class="table-wrap"><table><thead><tr><th>Distance</th><th>Speed</th><th>Arrived</th><th>Success</th><th>B/s</th><th>Signal</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="small">B/s estimates useful bytes per second, including missed signals and pauses. Packed signals carry 100 useful bytes and full pieces carry 40.</div>
+    <div class="row actions"><button id="copy" class="ghost">Copy results</button><button id="clear" class="ghost">Clear</button></div>
+    <textarea id="out" hidden rows="6" aria-label="Results to copy"></textarea>
+  </section>
+
+  <section class="support">
+    <details><summary>How to measure</summary>
+      <ol class="small">
+        <li>Turn on the phone and keep this page open. Stand 1 m away and set the distance to 1 on the phone.</li>
+        <li>Choose a speed on the laptop and send 10 signals. For an audible test, use <b>Ringtone</b>. To compare Strong band speeds, try <b>Coherent 32</b> and <b>Coherent 64</b> at the same distance.</li>
+        <li>Let the full set finish. The receiver can count missed signals once at least one arrives. If none arrive, record 0 of 10 yourself.</li>
+        <li>Keep both devices still during a signal. Each set of copies counts as one signal. Step back, set the new distance, wait again. Go on until fewer than half arrive.</li>
+        <li>The reach is the last distance where 90% or more arrive.</li>
+        <li>For the other direction, stop the laptop and start sending on the phone. Set the distance on the phone as before; the laptop shows the results.</li>
+      </ol>
+    </details>
+    <details><summary>Signal log</summary>
+      <label class="check dim" id="keepField"><input id="keep" type="checkbox"><span>Save unreadable ultrasonic signals on the computer serving this page. Audible signals are never saved. Needs Wi-Fi.</span></label>
+      <div id="log"></div>
+    </details>
+  </section>
+  <footer class="creator-footer">
+    <span>Built by <strong>Sairaj Balaji</strong></span>
+    <a class="linkedin" href="https://www.linkedin.com/in/sairaj-balaji-7295b2246/" target="_blank" rel="author noopener noreferrer" aria-label="Sairaj Balaji on LinkedIn (opens in a new tab)"><b aria-hidden="true">in</b>LinkedIn <span aria-hidden="true">↗</span></a>
+  </footer>
+</main>
+<script src="lib/ggwave.js"></script>
+<script src="rs.js"></script>
+<script src="chirp.js"></script>
+<script src="air.js"></script>
+<script src="jam.js"></script>
+<script src="longsync.js"></script>
+<script src="combine.js"></script>
+<script src="modem.js"></script>
+<script src="range.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

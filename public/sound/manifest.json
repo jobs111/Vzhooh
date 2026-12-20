@@ -1,0 +1,21 @@
+{
+  "name": "Undertone",
+  "short_name": "Undertone",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f8fc",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "relay-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "relay-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+/* Keep the byline beside the controls even at small phone widths. */
+.creator {
+  min-width:0;
+  container-type:inline-size;
+  flex:1;
+}
+.creator .brand { min-height:30px; width:fit-content; display:flex; align-items:center }
+.creator .byline {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:6px;
+  width:fit-content;
+  min-height:26px;
+  white-space:nowrap;
+  color:var(--dim);
+  font-size:13px;
+  font-weight:450;
+  line-height:1.3;
+  letter-spacing:-.015em;
+}
+.byline strong { font-weight:650; color:var(--blue) }
+.linkedin {
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  font-weight:600;
+  color:#0a66c2;
+  letter-spacing:-.015em;
+}
+.linkedin b {
+  background:#0a66c2;
+  color:white;
+  width:1.15em;
+  height:1.15em;
+  border-radius:2px;
+  font:bold 1em/1.24 Arial,sans-serif;
+  letter-spacing:-.04em;
+  text-align:center;
+}
+.creator-footer {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 13px;
+  margin-top:28px;
+  border-top:1px solid var(--line);
+  padding:12px 0 0;
+  color:var(--dim);
+  font-size:14px;
+}
+.creator-footer .linkedin { min-height:44px; gap:6px }
+.creator-footer .linkedin b { font-size:15px }
+.creator-footer a:hover,.creator .byline:hover strong { text-decoration:underline; text-underline-offset:3px }
+body:has([data-tab="messages"].on) main:has(.thread-head) .creator-footer { display:none }
+@media (max-width:600px) {
+  .creator .brand { min-height:26px }
+  .creator .byline { font-size:12px; gap:5px; min-height:24px }
+  .creator-footer { font-size:13px; gap:4px 10px; margin-top:18px }
+}
+@container (max-width:218px) {
+  .creator .byline { font-size:12px; gap:5px }
+}
+@container (max-width:193px) {
+  .byline .linkedin span { display:none }
+}
