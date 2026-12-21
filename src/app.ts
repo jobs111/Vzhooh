@@ -1,5 +1,6 @@
-// Application state: relay connections, rooms, lobbies (multi-device invites), owner key, settings.
-import type { AdminCert, OwnerFile } from './crypto';
+// Application state: relay connections, rooms, lobbies (multi-device invites), settings.
+// The site is open to everyone: any device can create chats, groups, calls and file shares.
+import { t } from './i18n';
 import { Invite, roomId } from './invite';
 import { childSecret, Lobby, lobbyKeys } from './lobby';
 import { Room } from './room';
@@ -16,15 +17,10 @@ class App extends Emitter {
   wire = new Wire();
   rooms = new Map<string, Room>();
   lobbies = new Map<string, Lobby>();
-  owner: OwnerFile | null = null;
-  ownerKey: CryptoKey | null = null;
-  cert: AdminCert | null = null;   // set when this device is an admin by delegation (QR sign-in)
   active = '';
   noP2P = false;
-  pairing?: Room;
 
-  get isAdmin() { return !this.owner || !!this.ownerKey; }
-  get myName() { return conf.get('nick', '') || 'Админ'; }
+  get myName() { return conf.get('nick', '') || t('grpHost'); }
   get visibleRooms() {
     return [...this.rooms.values()].filter(r => !r.rec.dead && !r.rec.tmp && !r.rec.hid && !r.rec.fav)
       .sort((a, b) => (b.rec.last || b.rec.created) - (a.rec.last || a.rec.created));
@@ -34,19 +30,12 @@ class App extends Emitter {
   async init() {
     this.noP2P = conf.get('nop2p', false);
     this.wire.antiFreeze = conf.get<AntiFreeze>('af', 'auto');
-    try {
-      const r = await fetch('./owner.json', { cache: 'no-cache' });
-      if (r.ok) { const j = await r.json(); this.owner = j && j.v === 1 && j.pub ? j : null; conf.set('owner', this.owner); }
-      else this.owner = conf.get<OwnerFile | null>('owner', null);
-    } catch { this.owner = conf.get<OwnerFile | null>('owner', null); }
-    if (this.owner) {
-      const k = await db.get<{ key: CryptoKey; pub: string; cert?: AdminCert }>('kv', 'ownerKey');
-      const ok = k && k.pub === this.owner.pub && (!k.cert || k.cert.exp > now());
-      this.ownerKey = ok ? k.key : null;
-      this.cert = ok && k.cert ? k.cert : null;
-    }
+    // Earlier versions had a site owner (a passphrase-protected key); whatever they left on this device goes away.
+    conf.del('owner');
+    void db.del('kv', 'ownerKey').catch(() => {});
     for (const rec of (await db.all<RoomRec>('rooms')) || []) {
       if (rec.exp && now() > rec.exp) { this.purge(rec.id); continue; }
+      if (rec.tmp && rec.pair) { this.purge(rec.id); continue; }   // an old "show this QR to the owner" room
       const r = new Room(rec);
       this.rooms.set(rec.id, r);
       await r.load();
@@ -99,7 +88,7 @@ class App extends Emitter {
     return r;
   }
   get fav(): Room { return this.local({ id: 'fav', fav: true }); }
-  /** Owner: create a 1:1 room and its invite. */
+  /** Create a 1:1 room and its invite. */
   createRoom(o: { name: string; secure: boolean; life: number; invTtl: number; call?: 'a' | 'v' }): Promise<Room> {
     return this.make(rnd(16), {
       role: 'h', mode: o.secure ? 's' : 'f', name: o.name, call: o.call,
@@ -154,21 +143,6 @@ class App extends Emitter {
     });
   }
 
-  // ---------- pairing a device by QR ----------
-  /** Any device: show a pairing QR and wait for the owner to scan it. */
-  async pairStart(): Promise<{ room: Room; inv: Invite }> {
-    if (this.pairing) { this.pairing.stop(); this.rooms.delete(this.pairing.rec.id); }
-    const inv: Invite = { secure: false, reusable: false, secret: rnd(16), exp: 0 };
-    const room = this.pairing = await this.make(inv.secret, { role: 'g', mode: 'f', g: b64(rnd(8)), tmp: true, pair: true });
-    return { room, inv };
-  }
-  pairStop() { const p = this.pairing; if (p && p.rec.tmp) { p.stop(); this.rooms.delete(p.rec.id); } this.pairing = undefined; }
-  pairDone(r: Room) { if (this.pairing === r) this.pairing = undefined; this.emit('rooms'); this.emit('paired', r); }
-  /** Owner: accept a device that shows a pairing QR. */
-  pairClaim(inv: Invite, secure: boolean, name: string, life: number): Promise<Room> {
-    return this.make(inv.secret, { role: 'h', mode: secure ? 's' : 'f', name, pair: true, exp: secure ? 0 : now() + life, invExp: now() + 15 * 60e3 });
-  }
-
   // ---------- introduce two friends to each other ----------
   get intros(): { id: string; a: string; b: string; an: string; bn: string; ts: number; exp: number }[] {
     return conf.get<any[]>('intros', []).filter(x => x.exp > now());
@@ -188,7 +162,7 @@ class App extends Emitter {
     conf.set('intros', this.intros.filter(i => i.id !== id));
     this.emit('rooms');
   }
-  /** Friend side: the owner opened a chat between me and another friend. */
+  /** Friend side: the person who invited me opened a chat between me and another of their friends. */
   async introIn(o: any, by: Room) {
     if (typeof o.s !== 'string' || !(+o.ix > now())) return;
     const role = o.r === 'h' ? 'h' : 'g';
@@ -219,13 +193,5 @@ class App extends Emitter {
   }
   kick() { this.wire.kick(); for (const r of this.rooms.values()) r.kick(); }
   notify(r: Room, call = false) { this.emit('notify', r, call); this.emit('rooms'); }
-
-  async setOwnerKey(key: CryptoKey | null, remember: boolean, cert: AdminCert | null = null) {
-    this.ownerKey = key;
-    this.cert = key ? cert : null;
-    if (key && remember && this.owner) await db.put('kv', { key, pub: this.owner.pub, cert: cert || undefined }, 'ownerKey'); else await db.del('kv', 'ownerKey');
-    if (key) for (const l of this.lobbies.values()) if (l.open) await l.start();
-    this.emit('rooms');
-  }
 }
 export const app = new App();

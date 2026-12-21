@@ -1,4 +1,4 @@
-// Extra screens: QR from any link, call room, file share (owner side and guest side), lobby screen.
+// Extra screens: QR from any link, call room, file share (sender side and guest side), lobby screen.
 import { app } from './app';
 import { RELAY_MAX, safeMime, startDownload } from './files';
 import { t } from './i18n';
@@ -128,7 +128,6 @@ export async function textView(payload: string) {
 
 // ---------- call room ----------
 export function callRoomView() {
-  if (!app.isAdmin) { go('own', true); return; }
   const enter = async (video: boolean, btn: HTMLButtonElement) => {
     btn.disabled = true;
     try {
@@ -147,7 +146,6 @@ export function callRoomView() {
 
 // ---------- create a file share ----------
 export function shareCreateView() {
-  if (!app.isAdmin) { go('own', true); return; }
   let picked: File[] = [];
   const fileIn = h('input', { type: 'file', multiple: true, hidden: true, id: 'share-files' }) as HTMLInputElement;
   const listEl = h('div.flist');
@@ -176,7 +174,7 @@ export function shareCreateView() {
   mount(h('div.page', bar(t('shareTitle')), body));
 }
 
-// ---------- lobby screen (owner): QR, devices, downloads ----------
+// ---------- lobby screen (its creator): QR, devices, downloads ----------
 export function lobbyView(l: Lobby) {
   const off: (() => void)[] = [];
   const r = l.rec, files = r.kind === 'files';

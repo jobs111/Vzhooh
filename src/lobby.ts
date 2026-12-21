@@ -1,7 +1,7 @@
 // Lobby = a multi-device invite. One link/QR; every device that opens it asks (through the relay)
 // for its own private room. The room secret is derived from the lobby secret and a random id the
-// device picked, so only the owner (who knows the lobby secret) can open that room.
-//   kind 'chat'  → each device gets a normal 1:1 chat with the owner ("connect 100 computers with one QR")
+// device picked, so only the creator (who knows the lobby secret) can open that room.
+//   kind 'chat'  → each device gets a normal 1:1 chat with the creator ("connect 100 computers with one QR")
 //   kind 'files' → each device gets a temporary room through which it downloads the shared files
 import { app } from './app';
 import { aesKey, hkdf, seal, unseal } from './crypto';
@@ -88,7 +88,6 @@ export class Lobby extends Emitter {
       const cid = await roomId(cs);
       const have = app.rooms.get(cid);
       if (have) { have.wireUp(); return; }
-      if (app.owner && !app.ownerKey) return;   // this device cannot prove it belongs to the owner
       const r = this.rec;
       let code = '';
       if (r.closed) code = 'rev';

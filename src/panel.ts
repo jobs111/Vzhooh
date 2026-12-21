@@ -1,20 +1,14 @@
-// Owner tools: connections panel, statistics, giving admin rights to another device by QR.
+// Tools for everyone, from the home menu: the connections panel (who is connected and how, introductions)
+// and statistics kept on this device.
 import { app } from './app';
-import { certData, deviceKeyGen, ownerSign, ownerVerify, sha256 } from './crypto';
 import { t } from './i18n';
-import { baseUrl } from './invite';
-import { qrCanvas } from './qr';
 import type { Room } from './room';
 import { stats } from './stats';
 import { bar, copyText, go, mount, netBar, roomStatus, roomTitle, sel, toast } from './ui';
-import { b64, fmtDur, fmtSize, h, now, td, te, unb64 } from './util';
-
-const CERT_LIFE = 90 * 24 * 3600e3;
-const admTopic = async (pub: Uint8Array) => 'vz/adm/' + b64((await sha256(pub)).subarray(0, 12));
+import { fmtDur, fmtSize, h } from './util';
 
 // ---------- connections ----------
-export function adminView() {
-  if (!app.isAdmin) { go('own', true); return; }
+export function connectionsView() {
   const off: (() => void)[] = [];
   const body = h('div.stack');
   const row = (r: Room, extra: (Node | null)[] = []) => {
@@ -75,7 +69,6 @@ const LABELS: [string, string, (v: number) => string][] = [
   ['callDirect', 'stCallDirect', fmtDur], ['callRelay', 'stCallRelay', fmtDur],
 ];
 export function statsView() {
-  if (!app.isAdmin) { go('own', true); return; }
   const table = h('div.stack');
   const draw = async () => {
     const [d1, d7, all] = await Promise.all([stats.sum(1), stats.sum(7), stats.sum(0)]);
@@ -87,48 +80,4 @@ export function statsView() {
     h('div.row',
       h('button', { onclick: async () => copyText(JSON.stringify(await stats.all())) }, t('stExport')),
       h('button.danger', { onclick: async () => { if (confirm(t('stClearAsk'))) { await stats.clear(); void draw(); } } }, t('stClear'))))));
-}
-
-// ---------- admin rights for another device, by QR ----------
-/** New device: show a QR, wait for an admin device to approve. Returns a cleanup function. */
-export function adminQrBlock(onDone: () => void): { el: HTMLElement; stop: () => void } {
-  const el = h('div.card', h('h2', t('aqTitle')), h('p.hint', t('aqHint')));
-  let topic = '';
-  void (async () => {
-    const dev = await deviceKeyGen();
-    topic = await admTopic(dev.pub);
-    const url = baseUrl() + '#a=' + b64(dev.pub);
-    const box = h('div.qrbox', qrCanvas(url));
-    box.dataset.url = url;
-    el.append(box, h('p.hint.c', t('aqWait')));
-    app.wire.sub(topic, async p => {
-      try {
-        const o = JSON.parse(td.decode(p));
-        const exp = +o.exp;
-        if (!app.owner || !(exp > now()) || !(await ownerVerify(unb64(app.owner.pub), unb64(String(o.sig)), certData(dev.pub, exp)))) return;
-        await app.setOwnerKey(dev.key, true, { pub: b64(dev.pub), sig: String(o.sig), exp });
-        onDone();
-      } catch { /* ignore */ }
-    });
-  })();
-  return { el, stop: () => { if (topic) app.wire.unsub(topic); } };
-}
-/** Admin device: opened the other device's QR link. */
-export function adminGrantView(payload: string) {
-  let pub: Uint8Array;
-  try { pub = unb64(payload); if (pub.length !== 65) throw 0; } catch { toast(t('badInvite')); go('', true); return; }
-  if (!app.owner) { toast(t('aqNoOwner'), 6000); go('', true); return; }
-  if (!app.ownerKey || app.cert) { sessionStorage.setItem('vz.grant', payload); toast(t('aqNeedPass'), 6000); go('own', true); return; }
-  const yes = h('button.primary.wide', { id: 'grant-yes' }, t('aqGrant')) as HTMLButtonElement;
-  yes.onclick = async () => {
-    yes.disabled = true;
-    const exp = now() + CERT_LIFE;
-    const msg = te.encode(JSON.stringify({ sig: b64(await ownerSign(app.ownerKey!, certData(pub, exp))), exp }));
-    const topic = await admTopic(pub);
-    app.wire.pub(topic, msg);
-    for (let i = 1; i < 5; i++) setTimeout(() => app.wire.pub(topic, msg), i * 700);   // repeats, in case the first one is lost
-    toast(t('aqDone'));
-    go('', true);
-  };
-  mount(h('div.page', bar(t('aqTitle')), h('main.body', h('p.note', t('aqAsk')), yes, h('button.wide', { onclick: () => go('', true) }, t('cancel')))));
 }

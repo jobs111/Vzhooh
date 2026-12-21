@@ -1,5 +1,5 @@
 // All cryptography goes through the browser's built-in WebCrypto: no home-made ciphers.
-import { b64, bs, concat, rnd, te, U8, unb64 } from './util';
+import { bs, concat, rnd, te, U8 } from './util';
 
 const S = crypto.subtle;
 const EMPTY = new Uint8Array(0);
@@ -49,53 +49,4 @@ const EMOJI = ('🐶 🐱 🦊 🐻 🐼 🐸 🐵 🦁 🐯 🐮 🐷 🐔 🐧
 export function sasEmoji(b: U8): string {
   const n = (b[0] << 16) | (b[1] << 8) | b[2];
   return [18, 12, 6, 0].map(s => EMOJI[(n >> s) & 63]).join(' ');
-}
-
-// ---- Owner key: ECDSA P-256 private key encrypted with a passphrase (PBKDF2 → AES-GCM). ----
-// The file is public (lives in the repo); only someone who knows the passphrase can unlock it.
-export interface OwnerFile { v: 1; salt: string; iter: number; pub: string; enc: string }
-const ECDSA = { name: 'ECDSA', namedCurve: 'P-256' };
-const SIGN = { name: 'ECDSA', hash: 'SHA-256' };
-
-async function passKey(pass: string, salt: U8, iter: number): Promise<CryptoKey> {
-  const base = await S.importKey('raw', bs(te.encode(pass.normalize('NFKC'))), 'PBKDF2', false, ['deriveKey']);
-  return S.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: bs(salt), iterations: iter }, base,
-    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-}
-export async function ownerCreate(pass: string): Promise<OwnerFile> {
-  const kp = await S.generateKey(ECDSA, true, ['sign', 'verify']);
-  const salt = rnd(16), iter = 600000;
-  const pkcs8 = new Uint8Array(await S.exportKey('pkcs8', kp.privateKey));
-  const enc = await seal(await passKey(pass, salt, iter), pkcs8, te.encode('vz1/owner'));
-  return { v: 1, salt: b64(salt), iter, pub: b64(new Uint8Array(await S.exportKey('raw', kp.publicKey))), enc: b64(enc) };
-}
-export async function ownerUnlock(f: OwnerFile, pass: string): Promise<CryptoKey | null> {
-  const pkcs8 = await unseal(await passKey(pass, unb64(f.salt), f.iter), unb64(f.enc), te.encode('vz1/owner'));
-  if (!pkcs8) return null;
-  return S.importKey('pkcs8', bs(pkcs8), ECDSA, false, ['sign']);
-}
-export const ownerSign = async (priv: CryptoKey, data: U8) => new Uint8Array(await S.sign(SIGN, priv, bs(data)));
-export async function ownerVerify(pubRaw: U8, sig: U8, data: U8): Promise<boolean> {
-  try {
-    const pub = await S.importKey('raw', bs(pubRaw), ECDSA, false, ['verify']);
-    return await S.verify(SIGN, pub, bs(sig), bs(data));
-  } catch { return false; }
-}
-
-// ---- Delegated admin devices: the owner signs another device's own key ("certificate"). ----
-export interface AdminCert { pub: string; sig: string; exp: number }
-export async function deviceKeyGen(): Promise<{ key: CryptoKey; pub: U8 }> {
-  const kp = await S.generateKey(ECDSA, false, ['sign', 'verify']);
-  return { key: kp.privateKey, pub: new Uint8Array(await S.exportKey('raw', kp.publicKey)) };
-}
-export const certData = (pub: U8, exp: number) => concat(te.encode('vz1/adm'), pub, te.encode(String(exp)));
-/** Was this handshake transcript signed by the owner, or by a device the owner certified? */
-export async function verifyHost(ownerPub: U8, sig: U8, tr: U8, cert?: { dk?: unknown; dc?: unknown; dx?: unknown }): Promise<boolean> {
-  if (cert && typeof cert.dk === 'string' && typeof cert.dc === 'string') {
-    const dk = unb64(cert.dk), exp = +(cert.dx as number) || 0;
-    if (exp < Date.now()) return false;
-    if (!(await ownerVerify(ownerPub, unb64(cert.dc), certData(dk, exp)))) return false;
-    return ownerVerify(dk, sig, tr);
-  }
-  return ownerVerify(ownerPub, sig, tr);
 }

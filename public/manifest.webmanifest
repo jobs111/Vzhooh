@@ -1,7 +1,7 @@
 {
   "name": "ВЖУХ-Х",
   "short_name": "ВЖУХ-Х",
-  "description": "Личный мессенджер по QR-коду",
+  "description": "Приватный мессенджер по QR-коду",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

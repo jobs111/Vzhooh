@@ -13,12 +13,12 @@ export interface RoomRec {
   share?: boolean;                     // file-share room (temporary, both sides)
   call?: 'a' | 'v';                    // call room: the call starts by itself once the peer is here
   called?: boolean;                    // call room: the automatic call has already been made
-  hub?: string;                        // owner: the group chat itself (local room, id of its lobby)
-  grp?: string;                        // group member link (owner side: lobby id; member side: '1')
-  hid?: boolean;                       // not shown in lists (owner-side member links of a group)
+  hub?: string;                        // group creator: the group chat itself (local room, id of its lobby)
+  grp?: string;                        // group member link (creator side: lobby id; member side: '1')
+  hid?: boolean;                       // not shown in lists (creator-side member links of a group)
   synced?: boolean;                    // group member link: history already sent
-  fav?: boolean;                       // "Favourites": local notes of the owner
-  intro?: { sig?: string; exp: number; by?: string };   // room between two friends, opened by the owner
+  fav?: boolean;                       // "Favourites": local notes on this device
+  intro?: { sig?: string; exp: number; by?: string };   // room between two friends, opened by someone who knows both
 }
 /** Multi-device invite: one link/QR, every device that opens it gets its own private room.
  *  kind 'chat' → a normal chat per device; kind 'files' → the devices download the shared files. */

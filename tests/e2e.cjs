@@ -403,7 +403,7 @@ const tests = {
     ok('member sees the group name', !!(await until(() => gs[0].evaluate(() => document.querySelector('.bar .ttl').textContent.includes('Штаб')))));
     await sendText(host, 'всем привет');
     for (const g of gs) ok('member receives owner message', !!(await hasText(g, 'всем привет')));
-    ok('sender label shown', await gs[0].evaluate(() => [...document.querySelectorAll('.msg .from')].some(e => e.textContent === 'Админ')));
+    ok('sender label shown', await gs[0].evaluate(() => [...document.querySelectorAll('.msg .from')].some(e => e.textContent === 'Создатель группы')));
     await gs[0].evaluate(() => { localStorage.setItem('vz.nick', '"Оля"'); [...__vz.rooms.values()][0].sendNick(); });
     await gs[0].waitForTimeout(700);
     await sendText(gs[0], 'я первый');
@@ -463,7 +463,7 @@ const tests = {
     await a.evaluate(() => [...__vz.rooms.values()].find(x => x.rec.intro).sendText('привет напрямую'));
     ok('friend-to-friend message arrives', !!(await until(() => b.evaluate(() => [...__vz.rooms.values()].find(x => x.rec.intro).msgs.some(m => m.text === 'привет напрямую')))));
     ok('owner cannot see their conversation', await host.evaluate(() => ![...__vz.rooms.values()].some(r => r.msgs.some(m => m.text === 'привет напрямую'))));
-    ok('friends did not become admins of each other (no extra rooms on owner)', await host.evaluate(() => __vz.rooms.size === 2 || [...__vz.rooms.values()].filter(r => !r.local).length === 2));
+    ok('no extra rooms on the device that introduced them', await host.evaluate(() => __vz.rooms.size === 2 || [...__vz.rooms.values()].filter(r => !r.local).length === 2));
     await host.getByRole('button', { name: 'Разорвать' }).last().click();
     ok('owner can end the introduction', !!(await until(async () => (await a.evaluate(() => __vz.rooms.size)) === 1 && (await b.evaluate(() => __vz.rooms.size)) === 1, 10000)));
     await host.goto(URL0 + '#stat');
@@ -1164,84 +1164,51 @@ const tests = {
     ok('freeze detected, rotation enabled', rot.some(r => r.curtain), JSON.stringify(rot));
     env.mq.state.curtain = 0;
   },
-  async pairing(browser) {
-    const srv = require('./serve.cjs');
-    const PASS = 'correct horse battery staple';
-    const host = await ctx(browser);
-    await host.goto(URL0 + '#set');
-    await host.fill('input[autocomplete=new-password] >> nth=0', PASS);
-    await host.fill('input[autocomplete=new-password] >> nth=1', PASS);
-    await host.getByRole('button', { name: 'Создать ключ владельца' }).click();
-    await host.waitForSelector('textarea.mono');
-    const file = await host.inputValue('textarea.mono');
-    ok('owner file generated', JSON.parse(file).v === 1 && !file.includes(PASS));
-    srv.overrides['/owner.json'] = file;
-    try {
-      await host.goto(URL0); await host.reload();
-      ok('claimed site: no "new chat" before sign-in', await host.getByRole('button', { name: /Новый чат/ }).count() === 0);
-      await host.getByRole('button', { name: 'Вход владельца' }).click();
-      await host.fill('input[type=password]', 'wrong password!!');
-      await host.getByRole('button', { name: 'Войти' }).click();
-      ok('wrong passphrase rejected', !!(await until(() => host.evaluate(() => document.querySelector('.toast')?.textContent === 'Неверный пароль'))));
-      await host.fill('input[type=password]', PASS);
-      await host.getByRole('button', { name: 'Войти' }).click();
-      ok('owner signed in', !!(await until(async () => await host.getByRole('button', { name: /Новый чат/ }).count() === 1)));
-      await host.reload();
-      ok('owner remembered after reload', !!(await until(async () => await host.getByRole('button', { name: /Новый чат/ }).count() === 1)));
-      // a new device shows a pairing QR; the owner opens its link
-      const dev = await ctx(browser);
-      await dev.goto(URL0);
-      const purl = await until(() => dev.evaluate(() => document.querySelector('.qrbox')?.dataset.url));
-      ok('device shows pairing QR', !!purl && purl.includes('#p='));
-      await host.goto(purl);
-      await host.getByRole('button', { name: /Быстрый/ }).click();
-      const up = await until(async () => { const a = await st(host), b = await dev.evaluate(() => { const r = [...__vz.rooms.values()].find(x => !x.rec.tmp); return r ? { state: r.state, direct: r.direct } : null; }); return a && b && a.state === 'up' && b.state === 'up'; });
-      ok('paired: session up (owner signature verified)', !!up);
-      ok('device jumped into the chat', !!(await until(() => dev.evaluate(() => location.hash.startsWith('#r=')))));
-      await sendText(host, 'файл для компа');
-      ok('device receives text', !!(await hasText(dev, 'файл для компа')));
-      // normal invite on a claimed site
-      const link = await makeRoom(host);
-      const guest = await ctx(browser);
-      await guest.goto(link);
-      ok('invite works on claimed site', !!(await until(async () => (await st(guest))?.state === 'up')));
-      // second admin device by QR (no passphrase typed on it)
-      const dev2 = await ctx(browser);
-      await dev2.goto(URL0 + '#own');
-      const aurl = await until(() => dev2.evaluate(() => document.querySelector('.qrbox')?.dataset.url));
-      ok('new device shows admin QR', !!aurl && aurl.includes('#a='));
-      await host.goto(aurl);
-      await host.click('#grant-yes');
-      ok('device became admin by QR', !!(await until(async () => await dev2.locator('#act-chat').count() === 1, 12000)));
-      const link2 = await makeRoom(dev2);
-      const g2 = await ctx(browser);
-      await g2.goto(link2);
-      ok('guest accepts a room hosted by the delegated admin', !!(await until(async () => (await st(g2))?.state === 'up', 15000)));
-      await dev2.goto(URL0); await dev2.reload();
-      ok('delegated admin remembered after reload', !!(await until(async () => await dev2.locator('#act-chat').count() === 1)));
-      // introductions on a claimed site: a friend hosts the room, the other friend must accept it
-      await host.goto(URL0 + '#adm');
-      console.log('   host rooms:', JSON.stringify(await until(async () => { const x = await host.evaluate(() => [...__vz.rooms.values()].map(r => [r.rec.name, r.state, r.online, !!r.rec.pair])); return x.filter(y => y[1] === 'up').length >= 2 ? x : null; }, 15000)), await host.evaluate(() => [location.hash, __vz.isAdmin]));
-      await host.waitForSelector('#intro-do');
-      await host.click('#intro-do');
-      const introUp = p => until(() => p.evaluate(() => { const r = [...__vz.rooms.values()].find(x => x.rec.intro); return r && r.state === 'up'; }), 20000);
-      ok('introduced friends connect on a claimed site', !!(await introUp(dev)) && !!(await introUp(guest)));
-      ok('friend still cannot create chats', await guest.evaluate(() => !__vz.isAdmin));
-      // an impostor (does not have the owner key) creates a room: guests must refuse it
-      const fake = await ctx(browser);
-      await fake.route('**/owner.json', r => r.fulfill({ contentType: 'application/json', body: '{}' }));
-      const flink = await makeRoom(fake);
-      const victim = await ctx(browser);
-      await victim.goto(flink);
-      const rej = await until(async () => (await st(victim))?.reject, 10000);
-      ok('room of a non-owner is refused', rej === 'sig', String(rej));
-    } finally { srv.overrides['/owner.json'] = '{}'; }
+  async open(browser) {
+    // The site is open to everyone: no owner, no passphrase. Any device creates chats, groups, calls and file shares;
+    // what an older version left on a device (the cached owner file) is cleaned up and changes nothing.
+    const old = await ctx(browser, { owner: { v: 1, salt: 'AAAA', iter: 600000, pub: 'BOdoBIPcXrkKzfGOSoVkG0dZu1NNT6IMmW4A3eAyajPj', enc: 'AAAA' } });
+    await old.goto(URL0);
+    ok('a device that knew the old site owner: every action is open', !!(await until(async () => (await old.locator('#act-chat').count()) === 1 && (await old.locator('#act-call').count()) === 1 && (await old.locator('#act-share').count()) === 1 && (await old.locator('#act-qr').count()) === 1)));
+    ok('…the old owner data is removed from the device', await old.evaluate(() => localStorage.getItem('vz.owner') === null));
+    ok('…no "show this QR to the owner" card on the home screen', await old.locator('.qrbox').count() === 0);
+    const words = /владел|админ|парол|owner|admin|passphrase/i;
+    const seen = async p => ((await p.evaluate(() => document.body.innerText)).match(words) || [''])[0];
+    ok('home: no owner or admin wording', !(await seen(old)), await seen(old));
+    await old.click('#home-menu');
+    const menu = await old.textContent('.menu');
+    ok('menu: connections and statistics are there for everyone', menu.includes('Соединения') && menu.includes('Статистика'), menu);
+    await old.getByRole('button', { name: /Настройки/ }).click();
+    await old.waitForSelector('#offline-state');
+    ok('settings: no owner card, no passphrase fields', await old.locator('input[type=password]').count() === 0 && !(await seen(old)), await seen(old));
+    for (const hsh of ['#own', '#a=AAAA', '#p=AAAA']) {
+      await old.goto(URL0 + hsh);
+      ok(`an old owner sign-in link (${hsh}) just opens the home screen`, !!(await until(async () => (await old.locator('#act-chat').count()) === 1 && await old.evaluate(() => !location.hash), 5000)));
+    }
+    // two fresh devices: an ordinary device creates a chat, another joins (no owner signature needed)
+    const a = await ctx(browser), b = await ctx(browser);
+    const link = await makeRoom(a);
+    await b.goto(link);
+    ok('a chat created by an ordinary device is accepted', !!(await until(async () => (await st(b))?.state === 'up', 15000)));
+    await sendText(a, 'открыто для всех');
+    ok('messages flow', !!(await hasText(b, 'открыто для всех')));
+    await b.goto(URL0);
+    ok('the guest can create chats as well', !!(await until(async () => (await b.locator('#act-chat').count()) === 1)));
+    // the home screen credits the author and links to the source code (MIT License)
+    const credit = () => b.evaluate(() => { const l = document.querySelector('.foot a'); return l ? { text: l.textContent, href: l.href, size: parseFloat(getComputedStyle(l).fontSize) } : null; });
+    const c1 = await until(credit);
+    ok('home: «© 2026 jobs111 · лицензия MIT» linking to the source', !!c1 && c1.text === '© 2026 jobs111 · лицензия MIT' && c1.href === 'https://github.com/jobs111/Vzhooh', JSON.stringify(c1));
+    await b.click('#lang-en');
+    ok('…in English: «© 2026 jobs111 · MIT License»', !!(await until(async () => (await credit())?.text === '© 2026 jobs111 · MIT License', 5000)));
+    ok('…and no owner or admin wording in English either', !(await seen(b)), await seen(b));
+    await b.click('#lang-ru');
+    const lic = await b.evaluate(async () => (await fetch('owner.json', { cache: 'no-store' })).text());
+    ok('owner.json is empty, so phones with an older version open up at once', lic.trim() === '{}', lic.slice(0, 40));
   },
 };
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  require('./serve.cjs').overrides['/owner.json'] = '{}';   // tests run as an unclaimed site unless a test claims it
   const web = await serve(DIST, WEB);
   const env = { mq: await broker(MQ) };
   const browser = await chromium.launch({ proxy: process.env.REAL ? { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } : undefined, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });

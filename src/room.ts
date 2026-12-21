@@ -1,7 +1,7 @@
 // A room = one 1:1 chat. Handles the encrypted handshake, the link (direct or relay),
 // reliable delivery, presence, chat messages and call state.
 import { app } from './app';
-import { aesKey, ecdh, ecdhGen, hkdf, hmac, KeyPair, ownerSign, sasEmoji, verifyHost, seal, unseal } from './crypto';
+import { aesKey, ecdh, ecdhGen, hkdf, hmac, KeyPair, sasEmoji, seal, unseal } from './crypto';
 import { Xfer } from './files';
 import { sendJoin } from './lobby';
 import { localCodecs, RelayAudio } from './rcall';
@@ -78,7 +78,7 @@ export class Room extends Emitter {
     this.ready = (async () => { this.kWire = await aesKey(await hkdf(secret, null, 'vz1/wire', 32)); })();
   }
   get host() { return this.rec.role === 'h'; }
-  /** Local rooms have no peer of their own: the owner's group chat (hub) and "Favourites". */
+  /** Local rooms have no peer of their own: a group chat on its creator's device (hub) and "Favourites". */
   get local() { return !!(this.rec.hub || this.rec.fav); }
   private links(): Room[] { return this.rec.hub ? [...app.rooms.values()].filter(r => r.rec.grp === this.rec.hub && r.host) : []; }
   get members() { const l = this.links(); return { all: l.filter(r => r.rec.bound).length, on: l.filter(r => r.online).length }; }
@@ -265,8 +265,6 @@ export class Room extends Emitter {
     if (o.t !== 'wl') return;
     const hpub = unb64(String(o.e)), hn = unb64(String(o.m));
     const tr = concat(te.encode('vz1/'), hs.n, hn, hs.kp.pub, hpub);
-    // rooms opened by the owner between two friends are trusted through the owner's own (encrypted) chat with each of them
-    if (app.owner && !this.rec.intro && !(o.s && await verifyHost(unb64(app.owner.pub), unb64(String(o.s)), tr, o))) { this.fail('sig'); return; }
     const kraw = await hkdf(await ecdh(hs.kp.priv, hpub), this.secret, tr, 32);
     hs.done = true;
     clearTimeout(this.hsTimer);
@@ -291,15 +289,10 @@ export class Room extends Emitter {
     }
     if (!resume && this.rec.dead) { await no('rev'); return; }
     if (!resume && this.rec.invExp && now() > this.rec.invExp) { await no('exp'); return; }
-    if (app.owner && !app.ownerKey && !this.rec.intro) return; // this device cannot prove it belongs to the owner
     const kp = await ecdhGen(), hn = rnd(8);
     const tr = concat(te.encode('vz1/'), gn, hn, gpub, kp.pub);
     const kraw = await hkdf(await ecdh(kp.priv, gpub), this.secret, tr, 32);
     const wl: Op = { t: 'wl', e: b64(kp.pub), n: o.n, m: b64(hn), b: resume ? 1 : 0, z: canZ ? 1 : 0, fl: FEAT };
-    if (app.ownerKey && !this.rec.intro) {
-      wl.s = b64(await ownerSign(app.ownerKey, tr));
-      if (app.cert) { wl.dk = app.cert.pub; wl.dc = app.cert.sig; wl.dx = app.cert.exp; }
-    }
     this.pend = { k: await aesKey(kraw), kraw, g: o.g, gn: o.n, resume, wl: J(wl), z: !!o.z && canZ, fl: +o.fl || 1 };
     await this.sendWire(0, this.pend.wl);
   }
@@ -510,7 +503,6 @@ export class Room extends Emitter {
     this.cfgIce = Array.isArray(o.ic) ? o.ic : undefined;
     if (o.cr === 'a' || o.cr === 'v') r.call = o.cr;
     if (o.gp) { r.grp = '1'; const n = conf.get('nick', ''); if (n) this.sendR({ t: 'nk', n }); }
-    if (r.tmp && r.pair) { r.tmp = false; app.pairDone(this); }
     this.save();
     if (first) this.sendR({ t: 'go' });
     this.emit('state');
@@ -593,7 +585,7 @@ export class Room extends Emitter {
     if (this.rec.hub) this.fanOut(m);
     else if (this.state === 'up') this.sendR(this.msgOp(m));
   }
-  // ---------- groups: the owner's device is the hub ----------
+  // ---------- groups: the creator's device is the hub ----------
   private get hubRoom(): Room | undefined { return this.rec.grp && this.host ? app.rooms.get('hub-' + this.rec.grp) : undefined; }
   /** Hub → every member link (except the one the message came from). */
   private fanOut(m: Msg, except?: Room, blob?: Blob) {
@@ -621,7 +613,7 @@ export class Room extends Emitter {
     if (!n || n === this.rec.name) return;
     this.rec.name = n; this.save(); app.emit('rooms');
   }
-  /** Owner side: a member's message arrived on its link → show it in the group and pass it to the others. */
+  /** Creator side: a member's message arrived on its link → show it in the group and pass it to the others. */
   private groupIn(m: Msg) {
     const hub = this.hubRoom;
     if (!hub || hub.msgs.some(x => x.id === m.id)) return;
@@ -815,8 +807,8 @@ export class Room extends Emitter {
     const st = this.call.st as CallState['st'];   // may have changed while the browser asked for the microphone
     if (st === 'in') {
       // the other side called at the very same moment
-      if (!this.host) { release(); return this.callAccept(video && this.call.video); }   // the owner's call wins: just answer it
-      this.call = idleCall();                                                             // owner: carry on with our own call
+      if (!this.host) { release(); return this.callAccept(video && this.call.video); }   // the host's call wins: just answer it
+      this.call = idleCall();                                                             // host: carry on with our own call
     } else if (st !== 'idle' || (!relay && !this.rtc?.local)) { release(); return; }
     if (relay) this.relayMic = mic;
     const codecs = this.myCodecs = await localCodecs();
@@ -914,7 +906,7 @@ export class Room extends Emitter {
       return;
     }
     if (c.id !== ci) {
-      if (c.st === 'out' && o.s === 'out' && !this.host) this.onCall({ ...o, a: 'ring', ts: now() });   // simultaneous calls, and the owner's ring got lost
+      if (c.st === 'out' && o.s === 'out' && !this.host) this.onCall({ ...o, a: 'ring', ts: now() });   // simultaneous calls, and the host's ring got lost
       return;
     }
     this.callRx = now();
@@ -938,7 +930,7 @@ export class Room extends Emitter {
         if (Array.isArray(o.ac)) this.peerCodecs = o.ac.map(String);
         if (c.st === 'idle') { this.callRx = now(); void localCodecs().then(x => { this.myCodecs = x; }); this.call = { ...idleCall(), st: 'in', video: !!o.v && !o.rl, at: now(), relay: !!o.rl, id: ci }; this.emit('call'); app.notify(this, true); }
         else if (c.st === 'out' && !this.host && ci !== c.id) {
-          // both pressed "call" at the same time: the owner's call wins, this side drops its own and answers at once
+          // both pressed "call" at the same time: the host's call wins, this side drops its own and answers at once
           if (c.id) this.endedCalls.add(c.id);
           const relay = !!o.rl || !!c.relay || !this.canDirectCall;
           this.callRx = now();

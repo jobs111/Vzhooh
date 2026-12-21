@@ -182,9 +182,8 @@ export function chatView(room: Room) {
     callA.disabled = callV.disabled = room.state !== 'up' || !room.online;
     callA.hidden = callV.hidden = room.local || !!room.rec.grp;
     banner.replaceChildren();
-    if (room.reject) banner.append(h('p.err', t('rj_' + (['used', 'exp', 'rev', 'ver', 'sig', 'full'].includes(room.reject) ? room.reject : 'no'))));
+    if (room.reject) banner.append(h('p.err', t('rj_' + (['used', 'exp', 'rev', 'ver', 'full'].includes(room.reject) ? room.reject : 'no'))));
     else if (room.state === 'off') banner.append(h('button.primary', { onclick: () => room.start() }, t('connect')));
-    else if (room.host && app.owner && !app.ownerKey) banner.append(h('p.err', t('needOwner')), h('button', { onclick: () => go('own') }, t('ownerLogin')));
     else if (room.host && !room.rec.bound && room.rec.invExp && now() > room.rec.invExp) {
       banner.append(h('p.err', t('inviteExpired')), h('button', { onclick: () => { room.rec.invExp = now() + 3600e3; room.save(); drawState(); } }, t('extend')));
     } else if (!room.host && room.rec.call && room.state === 'up' && room.call.st === 'idle' && !room.rec.called) banner.append(h('p.hint', t('callGuestWait')));
@@ -194,7 +193,7 @@ export function chatView(room: Room) {
     autoCall();
   };
 
-  // ----- call room: the owner's side calls by itself as soon as the peer is here -----
+  // ----- call room: the creator's side calls by itself as soon as the peer is here -----
   // (waits a few seconds for a direct link; without one the call goes by voice through the relay)
   let upAt = 0;
   function autoCall() {

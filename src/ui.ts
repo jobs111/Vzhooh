@@ -1,13 +1,11 @@
 // App shell: router, home screen, forms, settings.
 import { app, VERSION } from './app';
-import { adminGrantView, adminQrBlock, adminView, statsView } from './admin';
 import { chatView } from './chat';
 import { hideSound, initModes, offlineState, setModebar, showSound } from './modes';
-import { ownerCreate, ownerUnlock } from './crypto';
 import { diagView } from './diag';
 import { lang, setLang, t } from './i18n';
-import { decodeInvite, Invite, inviteUrl } from './invite';
-import { qrCanvas } from './qr';
+import { decodeInvite } from './invite';
+import { connectionsView, statsView } from './panel';
 import type { Room } from './room';
 import { beep, unlockAudio } from './sound';
 import { conf } from './store';
@@ -16,6 +14,8 @@ import { fmtClock, fmtSize, h, now } from './util';
 import { DEFAULT_BROKERS } from './wire';
 
 const root = document.getElementById('app')!;
+/** Where the source code lives: the credit at the bottom of the home screen links here (MIT License). */
+const REPO = 'https://github.com/jobs111/Vzhooh';
 let cleanup: (() => void)[] = [];
 /** Show a screen. Only the main screen passes top = true: it gets the "Network / Sound" mode bar above it. */
 export function mount(el: HTMLElement, off: (() => void)[] = [], top = false) {
@@ -89,19 +89,17 @@ export async function route() {
   if (k === 'sound') { if (!root.childElementCount) homeView(); showSound(); return; }   // the network screen stays underneath
   hideSound();
   if (k === 'j' && v) { history.replaceState(null, '', location.pathname + location.search); await joinBy(v); return; }
-  if (k === 'p' && v) { history.replaceState(null, '', location.pathname + location.search); pairClaimView(v); return; }
   if (k === 'r') {
     const r = app.rooms.get(v);
     if (r && !r.rec.dead) { chatView(r); return; }
-    if (v === 'fav' && app.isAdmin) { chatView(app.fav); return; }
+    if (v === 'fav') { chatView(app.fav); return; }
     const sh = sessionStorage.getItem('vz.sh.' + v);   // a file-download page was reloaded: join the share again
     if (sh) { sessionStorage.removeItem('vz.sh.' + v); await joinBy(sh); return; }
     go('', true); return;
   }
   if (k === 'l') { const l = app.lobbies.get(v); if (l) { lobbyView(l); return; } go('', true); return; }
-  if (k === 'a' && v) { history.replaceState(null, '', location.pathname + location.search); adminGrantView(v); return; }
   if (k === 't' && v) { await textView(v); return; }
-  if (k === 'adm') { adminView(); return; }
+  if (k === 'adm') { connectionsView(); return; }
   if (k === 'stat') { statsView(); return; }
   if (k === 'new') { newChatView(); return; }
   if (k === 'share') { shareCreateView(); return; }
@@ -109,7 +107,7 @@ export async function route() {
   if (k === 'qr') { qrToolView(); return; }
   if (k === 'set') { settingsView(); return; }
   if (k === 'diag') { diagView(); return; }
-  if (k === 'own') { ownerView(); return; }
+  if (k === 'p' || k === 'a' || k === 'own') { go('', true); return; }   // links of the old site-owner sign-in: nothing to do any more
   const pending = sessionStorage.getItem('vz.inv');
   if (pending) { await joinBy(pending); return; }
   homeView();
@@ -134,12 +132,11 @@ function homeView() {
   const lobbies = h('div.rooms');
   const lobbyHead = h('h2', t('lobbies'));
   const net = h('span.dot');
-  const pair = h('div');
   const draw = () => {
     net.className = 'dot ' + (app.wire.upCount ? 'on' : 'wait');
     const rooms = app.visibleRooms;
-    const favRow = app.isAdmin ? [h('button.room.fav', { onclick: () => { void app.fav; go('r=fav'); }, id: 'fav-row' }, h('span.lic', '⭐'),
-      h('div.grow', h('div.name', t('fav')), h('div.sub', t('favSub'))))] : [];
+    const favRow = [h('button.room.fav', { onclick: () => { void app.fav; go('r=fav'); }, id: 'fav-row' }, h('span.lic', '⭐'),
+      h('div.grow', h('div.name', t('fav')), h('div.sub', t('favSub'))))];
     list.replaceChildren(...favRow, ...(rooms.length ? rooms.map(r => {
       const st = roomStatus(r), last = [...r.msgs].reverse().find(x => !x.sys);
       return h('button.room', { onclick: () => go('r=' + r.rec.id) },
@@ -149,7 +146,7 @@ function homeView() {
         r.rec.unread ? h('span.badge', String(r.rec.unread)) : null,
         last ? h('span.time', fmtClock(last.ts)) : null);
     }) : [h('div.empty', t('noChats'))]));
-    const ls = app.isAdmin ? app.lobbyList : [];
+    const ls = app.lobbyList;
     lobbyHead.hidden = !ls.length;
     lobbies.replaceChildren(...ls.map(l => {
       const r = l.rec, kids = l.children();
@@ -166,44 +163,27 @@ function homeView() {
   off.push(app.on('rooms', draw), app.on('net', draw), app.on('lobbies', draw));
   const tick = setInterval(draw, 2000);
   off.push(() => clearInterval(tick));
-  // a device that is not the owner shows a pairing QR
-  if (!app.isAdmin) {
-    const qr = h('div.qrbox');
-    const start = async () => {
-      const { inv } = await app.pairStart();
-      const url = inviteUrl('p', inv);
-      qr.dataset.url = url;
-      qr.replaceChildren(qrCanvas(url));
-    };
-    void start();
-    const refresh = setInterval(() => void start(), 10 * 60e3);
-    off.push(() => { clearInterval(refresh); app.pairStop(); }, app.on('paired', (r: Room) => go('r=' + r.rec.id)));
-    pair.append(h('section.card', h('h2', t('pairTitle')), h('p.hint', t('pairHint')), qr, h('p.hint.c', t('pairWait'))));
-  }
   const mi = (label: string, hash: string) => h('button', { onclick: () => go(hash) }, label);
-  const hm = h('div.menu', { hidden: true }, ...[
-    app.isAdmin ? mi('🔌 ' + t('admTitle'), 'adm') : null, app.isAdmin ? mi('📊 ' + t('stTitle'), 'stat') : null,
-    mi('⚙ ' + t('settings'), 'set'), mi('🩺 ' + t('diag'), 'diag')].filter(Boolean) as Node[]);
+  const hm = h('div.menu', { hidden: true },
+    mi('🔌 ' + t('admTitle'), 'adm'), mi('📊 ' + t('stTitle'), 'stat'), mi('⚙ ' + t('settings'), 'set'), mi('🩺 ' + t('diag'), 'diag'));
   const act = (icon: string, label: string, hash: string, id: string) => h('button.act', { onclick: () => go(hash), id }, h('span.aic', icon), h('span', label));
   mount(h('div.page',
     h('header.bar', h('div.ttl.big', t('app'), ' ', net), h('button.ic', { id: 'home-menu', onclick: () => { hm.hidden = !hm.hidden; }, 'aria-label': 'menu' }, '⋮')),
     hm,
     h('main.body', { onclick: () => { hm.hidden = true; } },
       netBar(off),
-      !app.owner ? h('p.note', t('unclaimed')) : null,
-      app.isAdmin ? h('div.acts',
+      h('div.acts',
         act('💬', t('newChat'), 'new', 'act-chat'), act('📞', t('actCall'), 'call', 'act-call'),
-        act('📁', t('actShare'), 'share', 'act-share'), act('▦', t('actQr'), 'qr', 'act-qr')) : h('button.wide', { onclick: () => go('qr'), id: 'act-qr' }, '▦ ' + t('actQr')),
+        act('📁', t('actShare'), 'share', 'act-share'), act('▦', t('actQr'), 'qr', 'act-qr')),
       lobbyHead, lobbies,
-      h('h2', t('chats')), list, pair,
-      app.owner && !app.ownerKey ? h('button.link', { onclick: () => go('own') }, t('ownerLogin')) : null,
-      h('p.foot', t('tagline') + ' · v' + VERSION))), off, true);
+      h('h2', t('chats')), list,
+      h('p.foot', t('tagline') + ' · v' + VERSION, h('br'),
+        h('a', { href: REPO, target: '_blank', rel: 'noopener' }, '© 2026 jobs111 · ' + t('license'))))), off, true);
   draw();
 }
 
 // ---------- new chat ----------
 function newChatView() {
-  if (!app.isAdmin) { go('own', true); return; }
   let secure = false, many = false, group = false;
   const name = h('input', { type: 'text', maxLength: 40, placeholder: t('chatN') }) as HTMLInputElement;
   const life = sel([[HOUR, t('h1')], [24 * HOUR, t('h24')], [48 * HOUR, t('h48')]], 48 * HOUR);
@@ -239,45 +219,6 @@ function newChatView() {
     field(t('roomName'), name), lifeF, invF, create)));
 }
 
-// ---------- pairing: owner accepts a device ----------
-function pairClaimView(payload: string) {
-  const inv: Invite | null = decodeInvite(payload);
-  if (!inv) { toast(t('badInvite')); homeView(); return; }
-  if (!app.isAdmin) { sessionStorage.setItem('vz.pair', payload); ownerView(); return; }
-  const claim = async (secure: boolean) => {
-    const r = await app.pairClaim(inv, secure, '', 48 * HOUR);
-    go('r=' + r.rec.id, true);
-  };
-  mount(h('div.page', bar(t('pairClaim')), h('main.body',
-    h('p.hint', t('pairClaimHint')),
-    h('button.primary.wide', { onclick: () => claim(false) }, '⚡ ' + t('fast')), h('p.hint', t('fastHint')),
-    h('button.wide', { onclick: () => claim(true) }, '🔒 ' + t('secure')), h('p.hint', t('secureHint')))));
-}
-
-// ---------- owner sign-in ----------
-function ownerView() {
-  if (!app.owner) { go('set', true); return; }
-  const pass = h('input', { type: 'password', autocomplete: 'current-password' }) as HTMLInputElement;
-  const rem = h('input', { type: 'checkbox', checked: true }) as HTMLInputElement;
-  const btn = h('button.primary.wide', t('unlock')) as HTMLButtonElement;
-  const submit = async () => {
-    btn.disabled = true;
-    const key = await ownerUnlock(app.owner!, pass.value).catch(() => null);
-    btn.disabled = false;
-    if (!key) { toast(t('badPass')); return; }
-    await app.setOwnerKey(key, rem.checked);
-    const p = sessionStorage.getItem('vz.pair'), g = sessionStorage.getItem('vz.grant');
-    sessionStorage.removeItem('vz.pair'); sessionStorage.removeItem('vz.grant');
-    if (g) adminGrantView(g); else if (p) pairClaimView(p); else go('', true);
-  };
-  const qr = adminQrBlock(() => { toast(t('ownerIn')); go('', true); });
-  btn.onclick = submit;
-  pass.onkeydown = e => { if (e.key === 'Enter') void submit(); };
-  mount(h('div.page', bar(t('ownerLogin')), h('main.body',
-    h('p.hint', t('needOwner')), field(t('pass'), pass), h('label.check', rem, h('span', t('remember'))), btn, qr.el)), [qr.stop]);
-  if (!matchMedia('(pointer: coarse)').matches) pass.focus();
-}
-
 // ---------- settings ----------
 function settingsView() {
   const lng = sel([['ru', 'Русский'], ['en', 'English']], lang);
@@ -300,26 +241,6 @@ function settingsView() {
     toast(t('saved'));
     setTimeout(() => location.reload(), 600);
   };
-  // owner block
-  const own = h('section.card');
-  if (!app.owner) {
-    const p1 = h('input', { type: 'password', autocomplete: 'new-password' }) as HTMLInputElement;
-    const p2 = h('input', { type: 'password', autocomplete: 'new-password' }) as HTMLInputElement;
-    const outBox = h('div');
-    const b = h('button', { onclick: async () => {
-      if (p1.value.length < 12) { toast(t('passShort')); return; }
-      if (p1.value !== p2.value) { toast(t('passDiff')); return; }
-      b.disabled = true;
-      const f = JSON.stringify(await ownerCreate(p1.value));
-      b.disabled = false;
-      const ta = h('textarea.mono', { rows: 6, readOnly: true }) as HTMLTextAreaElement;
-      ta.value = f;
-      outBox.replaceChildren(h('p.hint', t('claimOut')), ta, h('button', { onclick: () => copyText(f) }, t('copy')));
-    } }, t('claimDo')) as HTMLButtonElement;
-    own.append(h('h2', t('claimTitle')), h('p.hint', t('claimHint')), field(t('pass'), p1), field(t('pass2'), p2), b, outBox);
-  } else if (app.ownerKey) {
-    own.append(h('h2', '👑 ' + t('ownerIn')), app.cert ? h('p.hint', t('aqUntil', new Date(app.cert.exp).toLocaleDateString())) : h('p.hint', t('aqHow')), h('button', { onclick: async () => { await app.setOwnerKey(null, false); go('', true); } }, t('ownerOut')));
-  } else own.append(h('button', { onclick: () => go('own') }, t('ownerLogin')));
 
   // saved for use without internet (sound mode included)
   const offSt = h('p#offline-state', '…');
@@ -337,10 +258,9 @@ function settingsView() {
     field(t('lang'), lng),
     h('label.check', low, h('span', t('lowData'))),
     h('label.check', rr, h('span', t('readRcpt'))),
-    field(t('myName'), (() => { const i = h('input', { type: 'text', maxLength: 24, value: conf.get('nick', ''), placeholder: 'Админ' }) as HTMLInputElement; i.onchange = () => conf.set('nick', i.value.trim()); return i; })()),
+    field(t('myName'), (() => { const i = h('input', { type: 'text', maxLength: 24, value: conf.get('nick', ''), placeholder: t('grpHost') }) as HTMLInputElement; i.onchange = () => conf.set('nick', i.value.trim()); return i; })()),
     offCard,
-    own,
-    h('details', h('summary', '🛠 ' + t('diag') + ' / network'),
+    h('details', h('summary', '🛠 ' + t('diagNet')),
       field(t('antiFreeze'), af),
       h('label.check', nop, h('span', t('noP2P'))),
       field(t('brokers'), brokers), field(t('iceCfg'), ice),
